@@ -18,6 +18,20 @@ public class DetalleVenta {
 		return cantidad;
 	}
 
+
+	public void setCantidad(int cantidad) {
+		this.cantidad = cantidad;
+	}
+
+
+	public double calcularSubtotal() {
+		return getSubtotal();
+	}
+
+	public double calcularITBIS() {
+		return getITBIS();
+	}
+
 	public double getSubtotal() {
 		return producto.getPrecioVenta() * cantidad;
 	}
@@ -29,4 +43,4 @@ public class DetalleVenta {
 	public double getTotal() {
 		return getSubtotal() + getITBIS();
 	}
-}
+}

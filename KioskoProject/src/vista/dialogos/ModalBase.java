@@ -30,10 +30,17 @@ public class ModalBase extends Tarjeta {
         cerrar.addActionListener(e -> Navegador.cerrar());
         cab.add(cerrar, "spany 2, aligny top, wrap");
         if (subtitulo != null) cab.add(Ui.texto(subtitulo, Tipografia.regular(14f), Paleta.TEXTO_SUAVE), "gaptop 4" + (iconoTitulo == null ? "" : ", skip 1"));
-        add(cab);
+        add(cab, "hmin pref");
 
         cuerpo = Ui.transparente(new MigLayout("insets 16 32 24 32, gap 0, fillx", "[grow,fill]"));
-        add(cuerpo);
+     
+        AnchoVista vista = new AnchoVista(cuerpo);
+        JScrollPane sp = new JScrollPane(vista, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.getVerticalScrollBar().setUnitIncrement(16);
+        add(sp, "hmin 80");
 
         JPanel pie = new JPanel(new MigLayout("insets 20 32 22 32, gap 12, fillx", "[grow][]")) {
             @Override protected void paintComponent(Graphics g) { g.setColor(Paleta.LINEA); g.fillRect(0, 0, getWidth(), 1); }
@@ -43,7 +50,7 @@ public class ModalBase extends Tarjeta {
         pieDer = Ui.transparente(new MigLayout("insets 0, gap 12"));
         pie.add(pieIzq, "growx");
         pie.add(pieDer);
-        add(pie);
+        add(pie, "hmin pref");
     }
 
     @Override public Dimension getPreferredSize() {
@@ -76,6 +83,44 @@ public class ModalBase extends Tarjeta {
 
     public void abrir() { Navegador.modal(this); }
 
+
+    public interface Accion { void ejecutar() throws Exception; }
+
+
+    public static boolean intentar(String tituloError, Accion a) {
+        try { a.ejecutar(); return true; }
+        catch (IllegalArgumentException | IllegalStateException e) { Navegador.aviso(tituloError, e.getMessage(), Navegador.TipoAviso.ERROR); }
+        catch (java.sql.SQLException e) { Navegador.aviso(tituloError, e.getMessage(), Navegador.TipoAviso.ERROR); }
+        catch (Exception e) { Navegador.aviso(tituloError, e.getMessage() == null ? e.toString() : e.getMessage(), Navegador.TipoAviso.ERROR); }
+        return false;
+    }
+
+    public static String texto(Campo c) { return c.campoTexto().getText().trim(); }
+    public static String clave(Campo c) { return new String(((JPasswordField) c.control()).getPassword()); }
+    public static int indice(Campo c) { return ((JComboBox<?>) c.control()).getSelectedIndex(); }
+    public static double numero(Campo c, String nombre) {
+        String t = texto(c).replace(",", "").replace("RD$", "").trim();
+        if (t.isEmpty()) return 0;
+        try { return Double.parseDouble(t); } catch (NumberFormatException e) { throw new IllegalArgumentException(nombre + ": escribe un número válido."); }
+    }
+    public static int entero(Campo c, String nombre) {
+        String t = texto(c).replace(",", "").trim();
+        if (t.isEmpty()) return 0;
+        try { return Integer.parseInt(t); } catch (NumberFormatException e) { throw new IllegalArgumentException(nombre + ": escribe un número entero."); }
+    }
+
+
+
+    static final class AnchoVista extends JPanel implements Scrollable {
+        AnchoVista(JComponent c) { super(new BorderLayout()); setOpaque(false); add(c); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return Math.max(16, r.height - 32); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport && getParent().getHeight() > getPreferredSize().height;
+        }
+    }
 
     protected static JLabel seccion(String t) { return Ui.texto(t, Tipografia.semibold(13f), Paleta.TEXTO_SUAVE); }
 }

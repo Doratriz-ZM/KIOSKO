@@ -8,6 +8,7 @@ import java.util.*;
 import java.util.List;
 import javax.swing.*;
 import net.miginfocom.swing.MigLayout;
+import model.DetalleVenta;
 import model.Producto;
 import repository.AlmacenDatos;
 import repository.AlmacenDatos.ClienteRegistro;
@@ -32,7 +33,7 @@ public class VentasPagina extends Pagina {
     private JLabel subtotal, itbis, total, conteo, lblCliente, lblTipo;
 
     public VentasPagina() {
-        super("[grow,fill]24[400!,fill]", "[grow,fill]");
+        super("[grow,fill]16:24[320:34%:400,fill]", "[grow,fill]");
         instalarAtajos();
     }
 
@@ -121,6 +122,7 @@ public class VentasPagina extends Pagina {
         grid.revalidate(); grid.repaint();
     }
 
+   
 
     static final class GridAdaptable implements LayoutManager {
         final int w, h, gap;
@@ -283,7 +285,9 @@ public class VentasPagina extends Pagina {
     private void facturar() {
         if (carrito.isEmpty()) { Navegador.aviso("El carrito está vacío", "Agrega al menos un producto para facturar.", Navegador.TipoAviso.ERROR); return; }
         double[] t = totales();
-        new ConfirmarFacturaDialogo(cliente, unidades(), t[0], t[1], () -> { carrito.clear(); refrescar(); }).abrir();
+        List<DetalleVenta> lineas = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : carrito.entrySet()) lineas.add(new DetalleVenta(productos.get(e.getKey()), e.getValue()));
+        new ConfirmarFacturaDialogo(cliente, lineas, t[0], t[1], () -> { carrito.clear(); Navegador.recargar(); }).abrir();
     }
 
     private void anular() {

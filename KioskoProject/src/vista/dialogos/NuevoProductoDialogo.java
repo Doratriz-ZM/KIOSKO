@@ -16,6 +16,8 @@ public class NuevoProductoDialogo extends ModalBase {
     private final JLabel conItbis = Ui.texto("", Tipografia.bold(17f), Paleta.CARBON);
     private final Campo precio;
     private final Segmentado itbis;
+    private Campo codigo, descripcion, stock;
+    private java.io.File foto;
 
     public NuevoProductoDialogo(Producto editar) {
         super(editar == null ? "Nuevo producto" : "Editar producto",
@@ -37,14 +39,19 @@ public class NuevoProductoDialogo extends ModalBase {
             zona.add(Ui.texto("haz clic para subir", Tipografia.semibold(13f), Paleta.AZUL_ACERO));
             zona.add(Ui.texto("PNG o JPG · máx. 2 MB", Tipografia.regular(11f), Paleta.TEXTO_TENUE), "gaptop 12");
             zona.setCursor(Ui.mano());
-            Ui.alClic(zona, () -> new JFileChooser().showOpenDialog(Navegador.marco()));
+            JLabel elegida = Ui.texto(" ", Tipografia.regular(11f), Paleta.VERDE);
+            zona.add(elegida, "gaptop 4");
+            Ui.alClic(zona, () -> {
+                JFileChooser fc = new JFileChooser();
+                fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Imágenes (PNG, JPG)", "png", "jpg", "jpeg"));
+                if (fc.showOpenDialog(Navegador.marco()) != JFileChooser.APPROVE_OPTION) return;
+                java.io.File f = fc.getSelectedFile();
+                if (f.length() > 2_000_000) { Navegador.aviso("La foto pesa más de 2 MB", "Elige una imagen más pequeña.", Navegador.TipoAviso.ERROR); return; }
+                foto = f;
+                elegida.setText("✓ " + (f.getName().length() > 24 ? f.getName().substring(0, 23) + "…" : f.getName()));
+            });
             izq.add(zona, "h 212!, growx, gapbottom 16");
         }
-        Bloque disp = new Bloque(new MigLayout("insets 14, gap 0, fillx", "[grow][]", "[][]"), Color.WHITE, 10).borde(Paleta.LINEA);
-        disp.add(Ui.texto("Disponible para venta", Tipografia.semibold(13f), Paleta.CARBON));
-        disp.add(new Interruptor(!e || editar.getStockDisponible() > 0), "spany 2, wrap");
-        disp.add(Ui.ayuda("Se muestra en Ventas"));
-        izq.add(disp, "growx, gapbottom 12");
         Bloque nota = new Bloque(new MigLayout("insets 12 14 14 14, gap 6, wrap 2", "[][grow]"), Paleta.ACERO_SUAVE, 10);
         nota.add(new JLabel(Iconos.de("alerta", 16, Paleta.AZUL_ACERO)));
         nota.add(Ui.texto("Stock bajo", Tipografia.semibold(13f), Paleta.AZUL_ACERO));
@@ -54,11 +61,15 @@ public class NuevoProductoDialogo extends ModalBase {
 
         JPanel der = Ui.transparente(new MigLayout("insets 0, gap 16 14, wrap 2, fillx", "[grow,fill][grow,fill]"));
         Boton escanear = Boton.icono("escanear", Boton.Tipo.SECUNDARIO, 44, "Escanear código");
-        der.add(Campo.texto("Código de barras", e ? editar.getCodigo() : "", "Escanea o escribe el código").requerido().conBoton(escanear), "span 2");
-        der.add(Campo.texto("Descripción", e ? editar.getNombre() : "", "Nombre que verá el cajero").requerido(), "span 2");
+        codigo = Campo.texto("Código de barras", e ? editar.getCodigo() : "", "Escanea o escribe el código").requerido();
+        if (e) { codigo.campoTexto().setEditable(false); der.add(codigo.ayuda("El código no se cambia: ya está en las facturas."), "span 2"); }
+        else { escanear.addActionListener(ev -> codigo.campoTexto().requestFocusInWindow()); der.add(codigo.conBoton(escanear), "span 2"); }
+        descripcion = Campo.texto("Descripción", e ? editar.getNombre() : "", "Nombre que verá el cajero").requerido();
+        der.add(descripcion, "span 2");
         precio = Campo.texto("Precio de venta", e ? Formato.monto(editar.getPrecioVenta()).replace(",", "") : "", "0.00").prefijo("RD$").requerido().enfocado();
         der.add(precio);
-        der.add(Campo.texto("Stock " + (e ? "actual" : "inicial"), e ? String.valueOf(editar.getStockDisponible()) : "", "0"));
+        stock = Campo.texto("Stock " + (e ? "actual" : "inicial"), e ? String.valueOf(editar.getStockDisponible()) : "", "0");
+        der.add(stock);
         der.add(seccion("ITBIS"), "span 2, gaptop 4");
         itbis = new Segmentado(e && editar.getItbis() == 0 ? 1 : 0, "18 % · Gravado", "Exento");
         itbis.alCambiar(i -> calcular());
@@ -77,15 +88,44 @@ public class NuevoProductoDialogo extends ModalBase {
 
         if (e) {
             Boton borrar = new Boton("Eliminar", "papelera", Boton.Tipo.PELIGRO);
-            borrar.addActionListener(ev -> Dialogos.confirmar("¿Eliminar " + editar.getNombre() + "?", "El producto dejará de mostrarse en Ventas. Las facturas emitidas no cambian.", "Eliminar producto", true,
-                () -> Navegador.aviso("Pendiente de conectar", "Eliminar productos corresponde a ProductoService.", Navegador.TipoAviso.INFO)));
+            borrar.addActionListener(ev -> eliminar(editar));
             pieDer.add(borrar);
         }
         botonCancelar();
         botonPrincipal(e ? "Guardar cambios" : "Guardar producto", null, () -> {
-            Navegador.cerrar();
-            Navegador.aviso("Pendiente de conectar", "Guardar productos corresponde a ProductoService.", Navegador.TipoAviso.INFO);
+            Producto p = new Producto(ModalBase.texto(codigo), ModalBase.texto(descripcion), e ? editar.getCategoria() : null, 0, 0, itbis.seleccion() == 0 ? 18 : 0, 0);
+            if (ModalBase.intentar("No se pudo guardar el producto", () -> {
+                    p.setPrecioVenta(ModalBase.numero(precio, "Precio de venta"));
+                    p.setStockDisponible(ModalBase.entero(stock, "Stock"));
+                    Service.Servicios.productos.guardar(p, !e);
+                    copiarFoto(p.getCodigo());
+                })) {
+                Navegador.recargar();
+                Navegador.aviso(e ? "Producto actualizado" : "Producto agregado", p.getNombre() + " · " + Formato.rd(p.calcularPrecioConITBIS()), Navegador.TipoAviso.EXITO);
+            }
         });
+    }
+
+    
+    public static void eliminar(Producto p) {
+        Dialogos.confirmar("¿Eliminar " + p.getNombre() + "?", "El producto dejará de mostrarse en Ventas. Si ya tiene facturas no se puede borrar; en ese caso pon su stock en 0.", "Eliminar producto", true, () -> {
+            if (ModalBase.intentar("No se pudo eliminar", () -> Service.Servicios.productos.eliminar(p))) {
+                Navegador.recargar();
+                Navegador.aviso("Producto eliminado", p.getNombre(), Navegador.TipoAviso.EXITO);
+            }
+        });
+    }
+
+
+    private void copiarFoto(String cod) throws java.io.IOException {
+        if (foto == null) return;
+        String n = foto.getName().toLowerCase();
+        String ext = n.endsWith(".png") ? ".png" : ".jpg";
+        java.nio.file.Path dir = java.nio.file.Path.of("recursos", "productos");
+        java.nio.file.Files.createDirectories(dir);
+        for (String x : new String[]{".jpg", ".png", ".jpeg"}) java.nio.file.Files.deleteIfExists(dir.resolve(cod + x));
+        java.nio.file.Files.copy(foto.toPath(), dir.resolve(cod + ext));
+        Graficos.olvidarFoto(cod);
     }
 
     private void calcular() {

@@ -1,10 +1,12 @@
 package model;
 
-import abstractas.Persona;
+import model.abstractas.Persona;
+
 
 public class Cliente extends Persona {
 
-	private String rncCedula;
+	
+	private String tipoComprobante;
 	private String correo;
 
 	public Cliente
@@ -14,17 +16,37 @@ public class Cliente extends Persona {
 			String rncCedula, 
 			String correo) {
 
-		super(nombre, telefono, direccion);
-		this.rncCedula = rncCedula;
+		super(null, nombre, rncCedula, telefono, direccion);
+		this.correo = correo;
+		this.tipoComprobante = rncCedula != null && rncCedula.length() == 9 ? "31" : "32";
+	}
+
+
+	public Cliente(String id, String nombre, String rncCedula, String tipoComprobante,
+			String direccion, String telefono, String correo) {
+		super(id, nombre, rncCedula, telefono, direccion);
+		this.tipoComprobante = tipoComprobante;
 		this.correo = correo;
 	}
 
-	public String getRncCedula() {
-		return rncCedula;
+	public String getTipoComprobante() {
+		return tipoComprobante;
+	}
+
+	public void setTipoComprobante(String tipoComprobante) {
+		this.tipoComprobante = tipoComprobante;
 	}
 
 	public String getCorreo() {
 		return correo;
+	}
+
+	public void setCorreo(String correo) {
+		this.correo = correo;
+	}
+
+	public boolean esConsumidorFinal() {
+		return rncCedula == null || rncCedula.isBlank();
 	}
 
 	@Override

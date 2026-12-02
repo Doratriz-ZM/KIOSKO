@@ -28,7 +28,7 @@ public class ComprobantesPagina extends Pagina {
     private int estado = 0;
     private JPanel zonaTabla, detalle;
 
-    public ComprobantesPagina() { super("[grow,fill]16[320!,fill]", "[][][][grow,fill]"); }
+    public ComprobantesPagina() { super("[grow,fill]16[250:28%:320,fill]", "[][][][grow,fill]"); }
 
     @Override protected String titulo() { return "Comprobantes fiscales"; }
 
@@ -55,7 +55,7 @@ public class ComprobantesPagina extends Pagina {
         }
         add(chips, "span 2, wrap");
 
-        JPanel filtros = Ui.transparente(new MigLayout("insets 0, gap 12", "[300!][220!][200!]"));
+        JPanel filtros = Ui.transparente(new MigLayout("insets 0, gap 12", "[200:300:300][170:220:220][160:200:200]"));
         filtros.add(buscador("Buscar e-NCF, cliente o RNC…", texto, t -> { texto = t; mostrarTabla(); }), "growx");
         Campo per = Campo.lista(null, PERIODOS).icono("calendario");
         JComboBox<?> cbPer = (JComboBox<?>) per.control();
@@ -104,9 +104,9 @@ public class ComprobantesPagina extends Pagina {
                 Tabla.<ComprobanteRegistro>col("e-NCF", 146, ComprobanteRegistro::numero).fuerte(),
                 Tabla.<ComprobanteRegistro>col("Tipo", 60, c -> c.esCierre() ? "—" : c.esNotaCredito() ? "34" : c.tipoEcf()),
                 Tabla.<ComprobanteRegistro>col("Cliente", 176, ComprobanteRegistro::clienteNombre),
-                Tabla.<ComprobanteRegistro>col("Fecha", 114, c -> Formato.fecha(c.fecha())).color(Paleta.TEXTO_SUAVE),
-                Tabla.<ComprobanteRegistro>colDer("Total", 124, c -> Formato.rd(c.totalConSigno())).fuerte(),
-                Tabla.<ComprobanteRegistro>col("Estado DGII", 140, c -> Insignia.estado(c.estado())));
+                Tabla.<ComprobanteRegistro>col("Fecha", 114, c -> Formato.fecha(c.fecha())).color(Paleta.TEXTO_SUAVE).orden(ComprobanteRegistro::fecha),
+                Tabla.<ComprobanteRegistro>colDer("Total", 124, c -> Formato.rd(c.totalConSigno())).fuerte().orden(ComprobanteRegistro::totalConSigno),
+                Tabla.<ComprobanteRegistro>col("Estado DGII", 140, c -> Insignia.estado(c.estado())).orden(c -> c.estado().ordinal()));
             Tabla<ComprobanteRegistro> t = new Tabla<>(cols, lista);
             t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting() && t.filaSeleccionada() != null) mostrar(t.filaSeleccionada()); });
             zonaTabla.add(t.enTarjeta());
@@ -146,7 +146,7 @@ public class ComprobantesPagina extends Pagina {
             default: av = aviso("reloj", "Pendiente de respuesta de la DGII.", Paleta.ACERO_SUAVE, Paleta.AZUL_ACERO);
         }
         t.add(av, "gapbottom 12");
-        if (c.encf() != null) {
+        if (c.encf() != null && !c.esCierre()) {
             JPanel b = Ui.transparente(new MigLayout("insets 0, gap 12, fillx", "[grow,fill][grow,fill]"));
             Boton xml = new Boton("XML", "descargar", Boton.Tipo.CONTORNO_ACERO, 40);
             xml.addActionListener(e -> new DocumentoDialogo(c, 0).abrir());
@@ -156,10 +156,20 @@ public class ComprobantesPagina extends Pagina {
             t.add(b, "gapbottom 10");
         }
         if (c.estado() == EstadoDGII.RECHAZADO) {
-            Boton reenviar = new Boton("Corregir y reenviar", "refrescar", Boton.Tipo.OSCURO);
-            reenviar.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "El reenvío a la DGII corresponde a FacturacionService.", Navegador.TipoAviso.INFO));
+            Boton reenviar = new Boton("Reenviar a la DGII", "refrescar", Boton.Tipo.OSCURO);
+            reenviar.addActionListener(e -> {
+                java.util.List<String> errores = Service.Servicios.facturacion().obtenerErroresDGII(c.comprobante());
+                if (vista.dialogos.ModalBase.intentar("No se pudo reenviar", () -> {
+                        Service.Servicios.envioDGII().enviar(c.comprobante());
+                        Service.Servicios.envioDGII().resolver(c.comprobante());
+                    })) {
+                    Navegador.recargar();
+                    if (errores.isEmpty()) Navegador.aviso("Comprobante aceptado", c.numero(), Navegador.TipoAviso.EXITO);
+                    else Navegador.aviso("Sigue rechazado", String.join(" · ", errores), Navegador.TipoAviso.ERROR);
+                }
+            });
             t.add(reenviar);
-        } else if (c.esFactura() && c.estado() != EstadoDGII.ANULADO) {
+        } else if (c.esFactura() && c.estado() == EstadoDGII.ACEPTADO) {
             Boton nc = new Boton("Emitir nota de crédito", "deshacer", Boton.Tipo.OSCURO);
             nc.addActionListener(e -> new NotaCreditoDialogo(c).abrir());
             t.add(nc);

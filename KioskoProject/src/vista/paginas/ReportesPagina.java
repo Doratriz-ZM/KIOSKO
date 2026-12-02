@@ -19,7 +19,7 @@ public class ReportesPagina extends Pagina {
 
     private int dias = 7;
 
-    public ReportesPagina() { super("[grow,fill]16[456!,fill]", "[][]8[grow,fill]"); }
+    public ReportesPagina() { super("[grow,fill]16[320:38%:456,fill]", "[][]8[grow,fill]"); }
 
     @Override protected String titulo() { return "Reportes"; }
 
@@ -31,10 +31,11 @@ public class ReportesPagina extends Pagina {
         Resumen anterior = datos.resumen(hoy.minusDays(2L * dias - 1), hoy.minusDays(dias - 1));
         List<ProductoVendido> top = datos.masVendidos(hoy.minusDays(dias - 1), hoy.plusDays(1), 6);
 
-        Campo per = Campo.lista(null, "Últimos 7 días", "Últimos 14 días").icono("calendario");
+        Campo per = Campo.lista(null, "Últimos 7 días", "Últimos 14 días", "Últimos 30 días").icono("calendario");
         JComboBox<?> cb = (JComboBox<?>) per.control();
-        cb.setSelectedIndex(dias == 7 ? 0 : 1);
-        cb.addActionListener(e -> { dias = cb.getSelectedIndex() == 0 ? 7 : 14; SwingUtilities.invokeLater(this::recargar); });
+        int[] opciones = {7, 14, 30};
+        cb.setSelectedIndex(dias == 7 ? 0 : dias == 14 ? 1 : 2);
+        cb.addActionListener(e -> { dias = opciones[cb.getSelectedIndex()]; SwingUtilities.invokeLater(this::recargar); });
         Boton exportar = new Boton("Exportar", "descargar", Boton.Tipo.CONTORNO_ACERO);
         exportar.addActionListener(e -> {
             try { new ExportarDialogo(datos.listarComprobantes(hoy.minusDays(dias - 1), hoy.plusDays(1)), "Últimos " + dias + " días").abrir(); }

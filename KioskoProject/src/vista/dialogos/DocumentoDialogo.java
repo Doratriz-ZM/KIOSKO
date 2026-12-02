@@ -82,42 +82,8 @@ public class DocumentoDialogo extends Tarjeta {
     private static String fechaXml(java.time.LocalDate d) { return d == null ? "" : String.format("%02d-%02d-%d", d.getDayOfMonth(), d.getMonthValue(), d.getYear()); }
 
   
-    static String generarXml(ComprobanteRegistro c) {
-        StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ECF>\n  <Encabezado>\n    <Version>1.0</Version>\n    <IdDoc>\n");
-        x.append("      <TipoeCF>").append(c.esNotaCredito() ? "34" : esc(c.tipoEcf())).append("</TipoeCF>\n");
-        x.append("      <eNCF>").append(esc(c.encf())).append("</eNCF>\n");
-        x.append("    </IdDoc>\n    <Emisor>\n");
-        x.append("      <RNCEmisor>").append(esc(AjustesPagina.empresa("rnc", ""))).append("</RNCEmisor>\n");
-        x.append("      <RazonSocialEmisor>").append(esc(AjustesPagina.empresa("nombre", ""))).append("</RazonSocialEmisor>\n");
-        x.append("      <FechaEmision>").append(fechaXml(c.fecha())).append("</FechaEmision>\n    </Emisor>\n");
-        if (c.cliente() != null) {
-            x.append("    <Comprador>\n");
-            if (c.clienteRnc() != null) x.append("      <RNCComprador>").append(esc(c.clienteRnc())).append("</RNCComprador>\n");
-            x.append("      <RazonSocialComprador>").append(esc(c.clienteNombre())).append("</RazonSocialComprador>\n    </Comprador>\n");
-        }
-        x.append("    <Totales>\n");
-        x.append("      <MontoGravadoTotal>").append(String.format(java.util.Locale.US, "%.2f", c.subtotal())).append("</MontoGravadoTotal>\n");
-        x.append("      <TotalITBIS>").append(String.format(java.util.Locale.US, "%.2f", c.itbis())).append("</TotalITBIS>\n");
-        x.append("      <MontoTotal>").append(String.format(java.util.Locale.US, "%.2f", c.total())).append("</MontoTotal>\n");
-        x.append("    </Totales>\n  </Encabezado>\n");
-        if (c.esNotaCredito()) {
-            x.append("  <InformacionReferencia>\n      <NCFModificado>").append(esc(c.encfOrigen())).append("</NCFModificado>\n");
-            x.append("      <RazonModificacion>").append(esc(c.motivo())).append("</RazonModificacion>\n  </InformacionReferencia>\n");
-        }
-        if (!c.detalles().isEmpty()) {
-            x.append("  <DetallesItems>\n");
-            int n = 1;
-            for (DetalleVenta d : c.detalles()) {
-                x.append("    <Item>\n      <NumeroLinea>").append(n++).append("</NumeroLinea>\n");
-                x.append("      <NombreItem>").append(esc(d.getProducto().getNombre())).append("</NombreItem>\n");
-                x.append("      <CantidadItem>").append(d.getCantidad()).append("</CantidadItem>\n");
-                x.append("      <PrecioUnitarioItem>").append(String.format(java.util.Locale.US, "%.2f", d.getProducto().getPrecioVenta())).append("</PrecioUnitarioItem>\n");
-                x.append("      <MontoItem>").append(String.format(java.util.Locale.US, "%.2f", d.getSubtotal())).append("</MontoItem>\n    </Item>\n");
-            }
-            x.append("  </DetallesItems>\n");
-        }
-        return x.append("</ECF>").toString();
-    }
+    static String generarXml(ComprobanteRegistro c) { return Service.XmlECF.generar(c); }
+
 
     private JComponent visorXml() {
         JPanel env = new JPanel(new MigLayout("insets 16 24 16 24, fill"));
@@ -168,11 +134,38 @@ public class DocumentoDialogo extends Tarjeta {
             Navegador.aviso("XML copiado", null, Navegador.TipoAviso.INFO);
         });
         Boton desc = new Boton("Descargar XML", "descargar", Boton.Tipo.PRIMARIO);
-        desc.addActionListener(e -> guardar(c.numero() + ".xml", xml));
+        desc.addActionListener(e -> {
+            java.nio.file.Path destino = Impresion.elegirDestino(c.numero(), "xml", "XML del e-CF");
+            if (destino != null) Impresion.guardar("XML guardado", destino, () -> Service.Servicios.exportacion.xml(c, destino));
+        });
         p.add(copiar, "w 140!"); p.add(desc, "w 188!");
         return p;
     }
 
+
+
+    private void enviarPorCorreo() {
+        String para = "";
+        try {
+            if (c.clienteId() != null)
+                for (repository.AlmacenDatos.ClienteRegistro r : new repository.AlmacenDatos().listarClientes())
+                    if (r.id().equals(c.clienteId()) && r.cliente().getCorreo() != null) para = r.cliente().getCorreo();
+        } catch (java.sql.SQLException ignored) { }
+        try {
+            java.nio.file.Path dir = java.nio.file.Path.of(System.getProperty("user.home"), "Documents", "Kiosko");
+            java.nio.file.Files.createDirectories(dir);
+            java.nio.file.Path pdf = dir.resolve(c.numero().replaceAll("[\\\\/:*?\"<>|]", "_") + ".pdf");
+            Service.Servicios.exportacion.pdf(Impresion.paginasComprobante(c), pdf);
+            String asunto = java.net.URLEncoder.encode(c.tipoTexto() + " " + c.numero(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+            String cuerpo = java.net.URLEncoder.encode("Saludos,\n\nAdjunto el comprobante " + c.numero() + " por " + Formato.rd(c.total()) + ".\n\n" + Service.XmlECF.empresa("nombre", ""),
+                java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+            AyudaDialogo.abrir("mailto:" + para + "?subject=" + asunto + "&body=" + cuerpo);
+            try { java.awt.Desktop.getDesktop().open(dir.toFile()); } catch (Exception ignored) { }
+            Navegador.aviso("Correo listo", "Adjunta " + pdf.getFileName() + " (guardado en Documentos\\Kiosko).", Navegador.TipoAviso.INFO);
+        } catch (Exception ex) {
+            Navegador.aviso("No se pudo preparar el correo", ex.getMessage(), Navegador.TipoAviso.ERROR);
+        }
+    }
 
     private void guardar(String nombre, String contenido) {
         JFileChooser fc = new JFileChooser();
@@ -196,7 +189,7 @@ public class DocumentoDialogo extends Tarjeta {
         JButton menos = herramienta("zoomMenos", "Alejar"), mas = herramienta("zoomMas", "Acercar"), imp = herramienta("imprimir", "Imprimir");
         menos.addActionListener(e -> { pagina.zoom(-0.1); zoom.setText(Math.round(pagina.escala * 100) + " %"); });
         mas.addActionListener(e -> { pagina.zoom(0.1); zoom.setText(Math.round(pagina.escala * 100) + " %"); });
-        imp.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "La impresión corresponde a la capa de servicios.", Navegador.TipoAviso.INFO));
+        imp.addActionListener(e -> Impresion.imprimirComprobante(c));
         barra.add(menos); barra.add(zoom); barra.add(mas);
         barra.add(Ui.texto("Página 1 de 1", Tipografia.semibold(13f), Paleta.CARBON));
         barra.add(imp);
@@ -222,12 +215,15 @@ public class DocumentoDialogo extends Tarjeta {
     private JComponent piePdf() {
         JPanel p = pieBase();
         Boton correo = new Boton("Enviar por correo", "correo", Boton.Tipo.CONTORNO);
-        correo.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "El envío por correo corresponde a la capa de servicios.", Navegador.TipoAviso.INFO));
+        correo.addActionListener(e -> enviarPorCorreo());
         p.add(correo);
         Boton imp = new Boton("Imprimir", "imprimir", Boton.Tipo.CONTORNO);
-        imp.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "La impresión corresponde a la capa de servicios.", Navegador.TipoAviso.INFO));
+        imp.addActionListener(e -> Impresion.imprimirComprobante(c));
         Boton desc = new Boton("Descargar PDF", "descargar", Boton.Tipo.PRIMARIO);
-        desc.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "Generar el PDF corresponde a la capa de servicios.", Navegador.TipoAviso.INFO));
+        desc.addActionListener(e -> {
+            java.nio.file.Path destino = Impresion.elegirDestino(c.numero(), "pdf", "PDF del comprobante");
+            if (destino != null) Impresion.guardar("PDF guardado", destino, () -> Service.Servicios.exportacion.pdf(Impresion.paginasComprobante(c), destino));
+        });
         p.add(imp, "w 140!"); p.add(desc, "w 188!");
         return p;
     }
@@ -255,6 +251,12 @@ public class DocumentoDialogo extends Tarjeta {
             g2.translate(12, 4);
             g2.scale(escala, escala);
             Ui.sombra(g2, 0, 0, W, H, 2, 8, 0.18f, 4);
+            pintar(g2);
+            g2.dispose();
+        }
+
+
+        void pintar(Graphics2D g2) {
             g2.setColor(Color.WHITE); g2.fillRect(0, 0, W, H);
             int m = 28;
             SvgMini.dibujar(g2, Ilustraciones.LOGO, Ilustraciones.LOGO_VB, m, m, 24, 24, null, 1);
@@ -299,7 +301,6 @@ public class DocumentoDialogo extends Tarjeta {
             txt(g2, "Consulta en dgii.gov.do", m + 94, qy + 26, Tipografia.regular(7.5f), Paleta.AZUL_ACERO);
             g2.setColor(Paleta.LINEA); g2.fill(new java.awt.geom.Rectangle2D.Double(m, qy + 100, W - 2 * m, 1));
             txt(g2, "Representación impresa de un comprobante fiscal electrónico.", m, qy + 116, Tipografia.regular(7f), Paleta.TEXTO_TENUE);
-            g2.dispose();
         }
 
         private static void txt(Graphics2D g, String s, double x, double y, Font f, Color c) { g.setFont(f); g.setColor(c); g.drawString(s, (float) x, (float) y); }

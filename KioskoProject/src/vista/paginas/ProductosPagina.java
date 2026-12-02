@@ -14,6 +14,7 @@ import repository.AlmacenDatos;
 import vista.componentes.*;
 import vista.dialogos.Dialogos;
 import vista.dialogos.NuevoProductoDialogo;
+import vista.dialogos.ModalBase;
 import vista.marco.Navegador;
 import vista.tema.*;
 
@@ -24,7 +25,7 @@ public class ProductosPagina extends Pagina {
     private String filtro = "Todos", texto = "";
     private JPanel zonaTabla, panel;
 
-    public ProductosPagina() { super("[grow,fill]16[288!,fill]", "[][][grow,fill]"); }
+    public ProductosPagina() { super("[grow,fill]16[240:26%:288,fill]", "[][][grow,fill]"); }
 
     @Override protected String titulo() { return "Productos e inventario"; }
 
@@ -76,9 +77,9 @@ public class ProductosPagina extends Pagina {
                 Tabla.<Producto>col("", 64, p -> Graficos.fotoProducto(p, 36, 36, 6)),
                 Tabla.<Producto>col("Código", 110, Producto::getCodigo),
                 Tabla.<Producto>col("Descripción", 220, Producto::getNombre).fuerte(),
-                Tabla.<Producto>colDer("Precio", 120, p -> Formato.rd(p.getPrecioVenta())),
-                Tabla.<Producto>col("ITBIS", 90, p -> p.getItbis() == 0 ? Insignia.suave("Exento", Paleta.GRIS_CLARO, Paleta.TEXTO_SUAVE) : Insignia.suave(Formato.entero(Math.round(p.getItbis())) + "%", Paleta.ACERO_SUAVE, Paleta.AZUL_ACERO)),
-                Tabla.<Producto>colDer("Stock", 100, ProductosPagina::stock),
+                Tabla.<Producto>colDer("Precio", 120, p -> Formato.rd(p.getPrecioVenta())).orden(Producto::getPrecioVenta),
+                Tabla.<Producto>col("ITBIS", 90, p -> p.getItbis() == 0 ? Insignia.suave("Exento", Paleta.GRIS_CLARO, Paleta.TEXTO_SUAVE) : Insignia.suave(Formato.entero(Math.round(p.getItbis())) + "%", Paleta.ACERO_SUAVE, Paleta.AZUL_ACERO)).orden(Producto::getItbis),
+                Tabla.<Producto>colDer("Stock", 100, ProductosPagina::stock).orden(Producto::getStockDisponible),
                 Tabla.<Producto>col("", 84, p -> acciones()));
             Tabla<Producto> t = new Tabla<>(cols, lista);
             t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting() && t.filaSeleccionada() != null) editar(t.filaSeleccionada()); });
@@ -86,11 +87,10 @@ public class ProductosPagina extends Pagina {
                 @Override public void mouseClicked(MouseEvent e) {
                     int c = t.columnAtPoint(e.getPoint()), r = t.rowAtPoint(e.getPoint());
                     if (r < 0 || c != cols.size() - 1) return;
-                    Producto p = lista.get(r);
+                    Producto p = t.fila(r);
                     int x = e.getX() - t.getCellRect(r, c, false).x;
                     if (x < 44) new NuevoProductoDialogo(p).abrir();
-                    else Dialogos.confirmar("¿Eliminar " + p.getNombre() + "?", "El producto dejará de mostrarse en Ventas. Las facturas emitidas no cambian.", "Eliminar producto", true,
-                        () -> Navegador.aviso("Pendiente de conectar", "Eliminar productos corresponde a ProductoService.", Navegador.TipoAviso.INFO));
+                    else NuevoProductoDialogo.eliminar(p);
                 }
             });
             zonaTabla.add(t.enTarjeta());
@@ -127,14 +127,21 @@ public class ProductosPagina extends Pagina {
         ajustar.addActionListener(e -> Dialogos.ajustarStock(p));
         cab.add(ajustar);
         t.add(cab, "gapbottom 14");
-        t.add(Graficos.fotoProducto(p, 248, 96, 8), "h 96!, gapbottom 14");
-        t.add(Campo.texto("Código", p.getCodigo(), null), "gapbottom 10");
-        t.add(Campo.texto("Descripción", p.getNombre(), null), "gapbottom 10");
+        t.add(Graficos.fotoProducto(p, 248, 96, 8), "h 96!, wmin 0, gapbottom 14");
+        Campo cod = Campo.texto("Código", p.getCodigo(), null);
+        cod.campoTexto().setEditable(false);
+        t.add(cod, "gapbottom 10");
+        Campo desc = Campo.texto("Descripción", p.getNombre(), null);
+        t.add(desc, "gapbottom 10");
         JPanel dos = Ui.transparente(new MigLayout("insets 0, gap 12, fillx", "[grow,fill][grow,fill]"));
-        dos.add(Campo.texto("Precio", Formato.monto(p.getPrecioVenta()), null));
-        dos.add(Campo.texto("Stock", String.valueOf(p.getStockDisponible()), null).enfocado());
+        Campo precio = Campo.texto("Precio", Formato.monto(p.getPrecioVenta()).replace(",", ""), null);
+        Campo stock = Campo.texto("Stock", String.valueOf(p.getStockDisponible()), null);
+        dos.add(precio);
+        dos.add(stock);
         t.add(dos, "gapbottom 10");
-        t.add(Campo.lista("ITBIS", p.getItbis() == 0 ? "Exento" : "18% · Tasa general", "18% · Tasa general", "Exento"), "gapbottom 18");
+        Campo itbis = Campo.lista("ITBIS", "18% · Tasa general", "Exento");
+        ((JComboBox<?>) itbis.control()).setSelectedIndex(p.getItbis() == 0 ? 1 : 0);
+        t.add(itbis, "gapbottom 18");
         if (AlmacenDatos.stockBajo(p)) {
             Bloque av = new Bloque(new MigLayout("insets 10 12 10 12, gap 8", "[][grow]"), Paleta.COND_FONDO, 8).borde(Paleta.COND_BORDE);
             av.add(new JLabel(Iconos.de("alerta", 16, Paleta.COND_TEXTO)));
@@ -147,7 +154,17 @@ public class ProductosPagina extends Pagina {
         Boton cancelar = new Boton("Cancelar", Boton.Tipo.CONTORNO);
         cancelar.addActionListener(e -> editar(p));
         Boton guardar = new Boton("Guardar", Boton.Tipo.PRIMARIO);
-        guardar.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "Guardar cambios corresponde a ProductoService.", Navegador.TipoAviso.INFO));
+        guardar.addActionListener(e -> {
+            Producto n = new Producto(p.getCodigo(), ModalBase.texto(desc), p.getCategoria(), p.getPrecioCompra(), 0, ModalBase.indice(itbis) == 0 ? 18 : 0, 0);
+            if (ModalBase.intentar("No se pudo guardar", () -> {
+                    n.setPrecioVenta(ModalBase.numero(precio, "Precio"));
+                    n.setStockDisponible(ModalBase.entero(stock, "Stock"));
+                    Service.Servicios.productos.guardar(n, false);
+                })) {
+                Navegador.recargar();
+                Navegador.aviso("Producto actualizado", n.getNombre(), Navegador.TipoAviso.EXITO);
+            }
+        });
         b.add(cancelar); b.add(guardar);
         t.add(b);
         panel.add(desplazable(t), "grow");

@@ -22,7 +22,7 @@ public class ClientesPagina extends Pagina {
     private String filtro = "Todos", texto = "";
     private JPanel zonaTabla, ficha;
 
-    public ClientesPagina() { super("[grow,fill]16[304!,fill]", "[][][grow,fill]"); }
+    public ClientesPagina() { super("[grow,fill]16[250:27%:304,fill]", "[][][grow,fill]"); }
 
     @Override protected String titulo() { return "Clientes"; }
 
@@ -64,10 +64,10 @@ public class ClientesPagina extends Pagina {
         } else {
             List<Tabla.Columna<ClienteRegistro>> cols = List.of(
                 Tabla.<ClienteRegistro>col("Nombre / Razón social", 214, r -> r.cliente().getNombre()).fuerte(),
-                Tabla.<ClienteRegistro>col("RNC / Cédula", 130, r -> Formato.rnc(r.cliente().getRncCedula())),
-                Tabla.<ClienteRegistro>col("e-CF", 144, r -> Insignia.tipoEcf(r.tipoEcf())),
+                Tabla.<ClienteRegistro>col("RNC / Cédula", 130, r -> Formato.rnc(r.cliente().getRncCedula())).orden(r -> nvl(r.cliente().getRncCedula())),
+                Tabla.<ClienteRegistro>col("e-CF", 144, r -> Insignia.tipoEcf(r.tipoEcf())).orden(r -> nvl(r.tipoEcf())),
                 Tabla.<ClienteRegistro>col("Teléfono", 138, r -> nvl(r.cliente().getTelefono())),
-                Tabla.<ClienteRegistro>colDer("Facturado (mes)", 140, r -> Formato.rd(r.facturadoMes())));
+                Tabla.<ClienteRegistro>colDer("Facturado (mes)", 140, r -> Formato.rd(r.facturadoMes())).orden(ClienteRegistro::facturadoMes));
             Tabla<ClienteRegistro> t = new Tabla<>(cols, lista);
             t.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting() && t.filaSeleccionada() != null) mostrar(t.filaSeleccionada()); });
             zonaTabla.add(t.enTarjeta());

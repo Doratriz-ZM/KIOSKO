@@ -16,7 +16,7 @@ public abstract class Pagina extends JPanel {
     private final String columnas, filas;
 
     protected Pagina(String columnas, String filas) {
-        super(new MigLayout("insets 24 32 24 32, gap 16, fill", columnas, filas));
+        super(new MigLayout("insets 20 24 20 24, gap 16, fill", columnas, filas));
         this.columnas = columnas; this.filas = filas;
         setBackground(Paleta.GRIS_CLARO);
     }

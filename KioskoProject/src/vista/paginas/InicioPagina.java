@@ -20,7 +20,7 @@ import vista.tema.*;
 
 public class InicioPagina extends Pagina {
 
-    public InicioPagina() { super("[grow,fill]16[406!,fill]", "[]8[]8[grow,fill]"); }
+    public InicioPagina() { super("[grow,fill]16[300:34%:406,fill]", "[]8[]8[grow,fill]"); }
 
     @Override protected String titulo() { return "Inicio"; }
 

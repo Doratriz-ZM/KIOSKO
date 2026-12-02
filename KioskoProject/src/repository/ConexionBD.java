@@ -70,4 +70,4 @@ public final class ConexionBD {
     public static String descripcion() {
         return config().getProperty("servidor") + " · " + config().getProperty("base");
     }
-}
+}

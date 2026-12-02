@@ -13,13 +13,38 @@ import vista.tema.*;
 public class ExportarDialogo extends ModalBase {
 
     private int formato = 0;
+    private final JCheckBox[] incluir = new JCheckBox[4];
+    private List<ComprobanteRegistro> comprobantes;
+    private final JLabel cantidad = Ui.texto("", Tipografia.semibold(14f), Paleta.CARBON);
+    private final JLabel totalNeto = Ui.ayuda("");
+    private Boton exportar;
+    private final Interruptor conDetalle = new Interruptor(true);
+    private String periodo;
+
+
+    public List<ComprobanteRegistro> seleccionados() {
+        return comprobantes.stream().filter(c ->
+            c.esCierre() ? incluir[3].isSelected()
+          : c.esNotaCredito() ? incluir[2].isSelected()
+          : "31".equals(c.tipoEcf()) ? incluir[0].isSelected()
+          : incluir[1].isSelected()).collect(java.util.stream.Collectors.toList());
+    }
+
+    private void actualizar() {
+        List<ComprobanteRegistro> l = seleccionados();
+        double total = l.stream().filter(c -> !c.esCierre()).mapToDouble(ComprobanteRegistro::totalConSigno).sum();
+        cantidad.setText(l.size() + (l.size() == 1 ? " comprobante" : " comprobantes"));
+        totalNeto.setText("Total neto " + Formato.rd(total));
+        if (exportar != null) exportar.setEnabled(!l.isEmpty());
+    }
     private final Opcion[] ops = new Opcion[4];
 
     public ExportarDialogo(List<ComprobanteRegistro> comprobantes, String periodo) {
         super("Exportar comprobantes", "Período: " + periodo + ". Elige el formato y qué incluir.", 720);
+        this.periodo = periodo;
         cuerpo.add(seccion("Formato"), "wrap, gapbottom 8");
         JPanel g = Ui.transparente(new MigLayout("insets 0, gap 12, wrap 2, fillx", "[grow,fill][grow,fill]"));
-        String[][] f = {{"hoja", "Excel (.xlsx)", "Tabla con totales por tipo"}, {"archivo", "CSV", "Para otros sistemas"}, {"imprimir", "PDF", "Reporte listo para imprimir"}, {"archivar", "XML (.zip)", "e-CF firmados, uno por archivo"}};
+        String[][] f = {{"hoja", "Excel (.xlsx)", "Tabla con totales por tipo"}, {"archivo", "CSV", "Para otros sistemas"}, {"imprimir", "PDF", "Reporte listo para imprimir"}, {"archivar", "XML (.zip)", "Un XML por e-CF (sin firma digital)"}};
         for (int i = 0; i < 4; i++) {
             Opcion o = new Opcion(f[i][0], f[i][1], f[i][2], i == 0);
             ops[i] = o; final int k = i;
@@ -28,27 +53,52 @@ public class ExportarDialogo extends ModalBase {
         }
         cuerpo.add(g, "growx, wrap, gapbottom 18");
         cuerpo.add(seccion("Incluir"), "wrap, gapbottom 8");
-        JPanel inc = Ui.transparente(new MigLayout("insets 0, gap 28"));
+        JPanel inc = Ui.transparente(new MigLayout("insets 0, gap 12 28"));
         String[][] ii = {{"Facturas 31", "1"}, {"Facturas 32", "1"}, {"Notas de crédito 34", "1"}, {"Cierres diarios", "0"}};
-        for (String[] x : ii) { JCheckBox c = new JCheckBox(x[0], x[1].equals("1")); c.setFont(Tipografia.semibold(14f)); c.setOpaque(false); inc.add(c); }
+        for (int i = 0; i < ii.length; i++) {
+            JCheckBox c = new JCheckBox(ii[i][0], ii[i][1].equals("1")); c.setFont(Tipografia.semibold(14f)); c.setOpaque(false);
+            incluir[i] = c;
+            c.addActionListener(e -> actualizar());
+            inc.add(c);
+        }
         cuerpo.add(inc, "wrap, gapbottom 16");
         Bloque det = new Bloque(new MigLayout("insets 12 16 12 16, gap 0, fillx", "[grow][]", "[][]"), Paleta.GRIS_CLARO, 10);
         det.add(Ui.texto("Incluir detalle de productos", Tipografia.semibold(14f), Paleta.CARBON));
-        det.add(new Interruptor(true), "spany 2, wrap");
+        det.add(conDetalle, "spany 2, wrap");
         det.add(Ui.ayuda("Agrega una fila por cada artículo facturado"));
         cuerpo.add(det, "growx");
 
+        this.comprobantes = comprobantes;
         JPanel r = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1"));
-        double total = comprobantes.stream().filter(c -> !c.esCierre()).mapToDouble(ComprobanteRegistro::totalConSigno).sum();
-        r.add(Ui.texto(comprobantes.size() + (comprobantes.size() == 1 ? " comprobante" : " comprobantes"), Tipografia.semibold(14f), Paleta.CARBON));
-        r.add(Ui.ayuda("Total neto " + Formato.rd(total)));
+        r.add(cantidad);
+        r.add(totalNeto);
         pieIzq.add(r);
         botonCancelar();
-        botonPrincipal("Exportar", "descargar", () -> {
-            Navegador.cerrar();
-            String[] n = {"Excel", "CSV", "PDF", "XML"};
-            Navegador.aviso("Pendiente de conectar", "La exportación a " + n[formato] + " corresponde a la capa de servicios.", Navegador.TipoAviso.INFO);
-        });
+        exportar = botonPrincipal("Exportar", "descargar", this::exportar);
+        actualizar();
+    }
+
+    private void exportar() {
+        List<ComprobanteRegistro> l = seleccionados();
+        if (l.isEmpty()) { Navegador.aviso("No hay comprobantes para exportar", "Marca al menos un tipo en «Incluir».", Navegador.TipoAviso.ERROR); return; }
+        boolean detalle = conDetalle.activo();
+        String nombre = "Comprobantes " + periodo + " " + java.time.LocalDate.now();
+        String[] ext = {"xlsx", "csv", "pdf", "zip"};
+        String[] desc = {"Libro de Excel", "Archivo CSV", "Reporte PDF", "XML de los e-CF"};
+        java.nio.file.Path p = Impresion.elegirDestino(nombre, ext[formato], desc[formato]);
+        if (p == null) return;
+        Navegador.cerrar();
+        Service.ExportacionService ex = Service.Servicios.exportacion;
+        String ok = l.size() + (l.size() == 1 ? " comprobante exportado" : " comprobantes exportados");
+        switch (formato) {
+            case 0 -> Impresion.guardar(ok, p, () -> ex.excel(l, detalle, p));
+            case 1 -> Impresion.guardar(ok, p, () -> ex.csv(l, detalle, p));
+            case 2 -> {
+                List<util.PdfImagenes.Pagina> paginas = Impresion.reporte("Comprobantes fiscales", "Período: " + periodo, l, detalle);
+                Impresion.guardar(ok, p, () -> ex.pdf(paginas, p));
+            }
+            default -> Impresion.guardar(ok, p, () -> ex.xmlZip(l, p));
+        }
     }
 
     static final class Opcion extends JPanel {

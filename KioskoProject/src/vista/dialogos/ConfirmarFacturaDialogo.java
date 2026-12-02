@@ -8,6 +8,11 @@ import net.miginfocom.swing.MigLayout;
 import vista.componentes.*;
 import repository.AlmacenDatos;
 import repository.AlmacenDatos.ClienteRegistro;
+import java.util.List;
+import model.Cliente;
+import model.DetalleVenta;
+import model.FacturaElectronica;
+import Service.Servicios;
 import vista.marco.Navegador;
 import vista.tema.*;
 
@@ -26,9 +31,13 @@ public class ConfirmarFacturaDialogo extends ModalBase {
     private String encf32, encf31;
     private OpcionTarjeta t31, t32;
 
-    public ConfirmarFacturaDialogo(ClienteRegistro clienteInicial, int unidades, double subtotal, double itbis, Runnable alEmitir) {
+    private final List<DetalleVenta> lineas;
+
+    public ConfirmarFacturaDialogo(ClienteRegistro clienteInicial, List<DetalleVenta> lineas, double subtotal, double itbis, Runnable alEmitir) {
         super("Confirmar factura", "Revisa el cliente, el tipo de comprobante y el pago antes de emitir el e-CF.", 640);
         totalCobrar = subtotal + itbis;
+        this.lineas = lineas;
+        int unidades = lineas.stream().mapToInt(DetalleVenta::getCantidad).sum();
         cliente = clienteInicial;
         try {
             AlmacenDatos d = new AlmacenDatos();
@@ -101,11 +110,24 @@ public class ConfirmarFacturaDialogo extends ModalBase {
         cancelar.addActionListener(e -> Navegador.cerrar());
         Boton emitir = new Boton("Emitir e-CF", "ok", Boton.Tipo.PRIMARIO, 52);
         emitir.addActionListener(e -> {
+            double rec = leer(recibido.campoTexto().getText());
+            boolean efectivo = bs[0].isSelected();
+            if (efectivo && rec + 0.004 < totalCobrar) { Navegador.aviso("Monto recibido insuficiente", "Faltan " + Formato.rd(totalCobrar - rec) + ".", Navegador.TipoAviso.ERROR); return; }
+            Cliente cl = cliente == null ? new Cliente(null, "Consumidor final", null, "32", null, null, null) : cliente.cliente();
+            String tipoEcf = tipo == 0 ? "32" : "31";
+            FacturaElectronica[] f = {null};
+            emitir.setEnabled(false);
+            boolean ok = ModalBase.intentar("No se pudo emitir la factura", () -> {
+                f[0] = Servicios.facturacion().emitirFactura(cl, lineas, tipoEcf);
+               
+                Servicios.envioDGII().enviar(f[0]);
+                Servicios.envioDGII().resolver(f[0]);
+            });
+            emitir.setEnabled(true);
+            if (!ok) return;
             Navegador.cerrar();
             alEmitir.run();
-            double rec = leer(recibido.campoTexto().getText());
-            Dialogos.facturaEmitida(tipo == 0 ? encf32 : encf31, totalCobrar, bs[0].isSelected() ? Math.max(0, rec - totalCobrar) : 0,
-                cliente == null ? "Consumidor final" : cliente.cliente().getNombre());
+            Dialogos.facturaEmitida(f[0], efectivo ? Math.max(0, rec - totalCobrar) : 0);
         });
         pieDer.setLayout(new MigLayout("insets 0, gap 12"));
         pieDer.add(cancelar, "w 280!, h 52!");

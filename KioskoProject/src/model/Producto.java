@@ -13,7 +13,6 @@ public class Producto {
 	private int stockDisponible;
 	private LocalDate fechaVencimiento;
 
-	// Constructor sin fecha de vencimiento
 	public Producto
 		   (String codigo, 
 			String nombre, 
@@ -32,7 +31,7 @@ public class Producto {
 		this.stockDisponible = stockDisponible;
 	}
 
-	// Constructor con fecha de vencimiento
+
 	public Producto
 	       (String codigo, 
 			String nombre, 
@@ -53,7 +52,7 @@ public class Producto {
 		this.fechaVencimiento = fechaVencimiento;
 	}
 
-	// Getters y Setters
+
 	public String getCodigo() {
 		return codigo;
 	}
@@ -118,7 +117,7 @@ public class Producto {
 		this.itbis = itbis;
 	}
 
-	// Métodos de inventario
+
 	public void aumentarStock(int cantidad) {
 		if (cantidad > 0) {
 			stockDisponible += cantidad;
@@ -137,7 +136,7 @@ public class Producto {
 		return precioVenta + (precioVenta * (itbis / 100));
 	}
 
-	// Registrar salida de inventario
+
 	public boolean salidaInventario(int cantidad) {
 		if (cantidad > 0 && stockDisponible >= cantidad) {
 			stockDisponible -= cantidad;
@@ -146,17 +145,17 @@ public class Producto {
 		return false;
 	}
 
-	// Verificar disponibilidad
+
 	public boolean tieneStock(int cantidad) {
 		return stockDisponible >= cantidad;
 	}
 
-	// Calcular ITBIS del producto
+
 	public double calcularITBIS() {
 		return precioVenta * (itbis / 100);
 	}
 
-	// Calcular precio total con ITBIS
+
 	public double calcularPrecioFinal() {
 		return precioVenta + calcularITBIS();
 	}
@@ -173,4 +172,4 @@ public class Producto {
 				", fechaVencimiento =" 	+ fechaVencimiento 	+ 
 				", itbis =" 			+ itbis 			+ '}';
 	}
-}
+}

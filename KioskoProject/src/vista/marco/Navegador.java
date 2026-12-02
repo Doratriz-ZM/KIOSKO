@@ -20,6 +20,10 @@ public final class Navegador {
     public static void cerrarSesion() { capa.cerrar(); ventana.mostrarLogin(); }
     public static void entrar() { ventana.mostrarApp(); }
 
+    public static void recargar() { capa.cerrar(); ventana.recargarActual(); }
+
+    public static void actualizarSesion() { ventana.actualizarEncabezado(); }
+
     public static void modal(JComponent c) { capa.modal(c, null); }
     public static void lateral(JComponent c) { capa.lateral(c, null); }
     public static void menu(JComponent c, int xDerecha, int yArriba, int flechaX, Runnable alCerrar) { capa.menu(c, xDerecha, yArriba, flechaX, alCerrar); }

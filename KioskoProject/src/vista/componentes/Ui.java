@@ -39,7 +39,40 @@ public final class Ui {
 
 
     public static JLabel parrafo(String s, Font f, Color c, int ancho) {
-        return texto("<html><div style='width:" + Math.round(ancho * 0.75f) + "px'>" + s + "</div></html>", f, c);
+        Parrafo p = new Parrafo("<html>" + s + "</html>", ancho);
+        p.setFont(f); p.setForeground(c);
+        return p;
+    }
+
+    static final class Parrafo extends JLabel {
+        private final int ancho;
+        private int ultimoAncho = -1;
+        Parrafo(String html, int ancho) { super(html); this.ancho = ancho; setVerticalAlignment(TOP); }
+
+        private int altoPara(int w) {
+            javax.swing.text.View v = (javax.swing.text.View) getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey);
+            Insets in = getInsets();
+            if (v == null) return super.getPreferredSize().height;
+            v.setSize(Math.max(1, w - in.left - in.right), 0);
+            return (int) Math.ceil(v.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + in.top + in.bottom;
+        }
+        @Override public Dimension getPreferredSize() {
+            if (isPreferredSizeSet()) return super.getPreferredSize();
+            int w = getWidth() > 0 ? getWidth() : ancho;
+            return new Dimension(ancho, altoPara(Math.min(w, ancho)));
+        }
+        @Override public Dimension getMinimumSize() {
+            if (isMinimumSizeSet()) return super.getMinimumSize();
+            int w = getWidth() > 0 ? getWidth() : ancho;
+            return new Dimension(Math.min(60, ancho), altoPara(Math.min(w, ancho)));
+        }
+        @Override public void setBounds(int x, int y, int w, int h) {
+            super.setBounds(x, y, w, h);
+            if (w != ultimoAncho) {
+                ultimoAncho = w;
+                if (altoPara(Math.min(w, ancho)) != h) SwingUtilities.invokeLater(() -> { invalidate(); Container p = getParent(); if (p != null) { p.revalidate(); p.repaint(); } });
+            }
+        }
     }
 
     public static JPanel transparente(LayoutManager lm) {

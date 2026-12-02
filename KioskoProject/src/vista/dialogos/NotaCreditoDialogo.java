@@ -9,6 +9,9 @@ import model.DetalleVenta;
 import repository.AlmacenDatos.ComprobanteRegistro;
 import vista.componentes.*;
 import vista.marco.Navegador;
+import Service.Servicios;
+import model.FacturaElectronica;
+import model.NotaCredito;
 import vista.tema.*;
 
 
@@ -30,8 +33,13 @@ public class NotaCreditoDialogo extends ModalBase {
         sp.setBorder(BorderFactory.createEmptyBorder()); sp.setOpaque(false); sp.getViewport().setOpaque(false);
         cuerpo.add(sp, "growx, wrap, gapbottom 16, hmax 220");
         refrescar();
-        cuerpo.add(Campo.texto("Motivo", "", "Ej.: devolución por producto vencido").requerido().enfocado(), "growx, wrap, gapbottom 14");
-        cuerpo.add(Campo.lista("Tipo de modificación", "3 · Corrige montos", "1 · Anula el comprobante", "2 · Corrige texto", "4 · Reemplazo"), "growx, wrap, gapbottom 16");
+        Campo motivo = Campo.texto("Motivo", "", "Ej.: devolución por producto vencido").requerido().enfocado();
+        cuerpo.add(motivo, "growx, wrap, gapbottom 14");
+        Campo tipoMod = Campo.lista("Tipo de modificación", "3 · Corrige montos", "1 · Anula el comprobante", "2 · Corrige texto");
+        ((JComboBox<?>) tipoMod.control()).addActionListener(e -> {
+            if (ModalBase.indice(tipoMod) == 1) { for (Linea l : lineas) l.devolver = l.d.getCantidad(); refrescar(); }
+        });
+        cuerpo.add(tipoMod, "growx, wrap, gapbottom 16");
         Bloque res = new Bloque(new MigLayout("insets 12 16 12 16, gap 0, fillx", "[grow][]", "[][]"), Paleta.GRIS_CLARO, 10);
         res.add(Ui.texto("Crédito (incluye ITBIS)", Tipografia.regular(13f), Paleta.TEXTO_SUAVE));
         res.add(total, "spany 2, wrap");
@@ -39,8 +47,26 @@ public class NotaCreditoDialogo extends ModalBase {
         cuerpo.add(res, "growx");
         botonCancelar();
         botonPrincipal("Emitir e-CF 34", "ok", () -> {
-            Navegador.cerrar();
-            Navegador.aviso("Pendiente de conectar", "Emitir la nota de crédito corresponde a FacturacionService.", Navegador.TipoAviso.INFO);
+            NotaCredito[] nc = {null};
+            boolean ok = ModalBase.intentar("No se pudo emitir la nota de crédito", () -> {
+                if (!(factura.comprobante() instanceof FacturaElectronica original)) throw new IllegalStateException("El comprobante no es una factura.");
+                if (ModalBase.texto(motivo).isEmpty()) throw new IllegalArgumentException("Escribe el motivo de la nota de crédito.");
+
+
+                FacturaElectronica acreditar = new FacturaElectronica(original.getEncf(), original.getFechaEmision(), original.getCliente(), original.getTipoEcf());
+                acreditar.setId(original.getId());
+                acreditar.setEstado(original.getEstado());
+                for (Linea l : lineas) if (l.devolver > 0) acreditar.agregarDetalle(new DetalleVenta(l.d.getProducto(), l.devolver));
+                if (acreditar.getDetalles().isEmpty()) throw new IllegalArgumentException("Elige al menos un producto a acreditar.");
+                String codigo = ((String) ((JComboBox<?>) tipoMod.control()).getSelectedItem()).substring(0, 1);
+                nc[0] = Servicios.facturacion().emitirNotaCredito(acreditar, ModalBase.texto(motivo) + " (código " + codigo + ")");
+                Servicios.envioDGII().enviar(nc[0]);
+                Servicios.envioDGII().resolver(nc[0]);
+            });
+            if (ok) {
+                Navegador.recargar();
+                Navegador.aviso("Nota de crédito emitida", nc[0].getEncf() + " · − " + Formato.rd(nc[0].getTotal()) + " · " + nc[0].getEstado().getEtiqueta(), Navegador.TipoAviso.EXITO);
+            }
         });
     }
 

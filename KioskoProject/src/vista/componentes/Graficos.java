@@ -65,6 +65,8 @@ public final class Graficos {
 
     private static final Map<String, BufferedImage> FOTOS = new HashMap<>();
 
+   public static void olvidarFoto(String clave) { FOTOS.remove(clave); }
+
    public static BufferedImage foto(String clave) {
         return FOTOS.computeIfAbsent(clave, k -> {
             try {

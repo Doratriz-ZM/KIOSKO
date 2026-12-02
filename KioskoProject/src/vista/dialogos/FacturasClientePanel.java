@@ -19,6 +19,7 @@ public class FacturasClientePanel extends JPanel {
 
     private final List<ComprobanteRegistro> todos;
     private final JPanel zona = new JPanel(new BorderLayout());
+    private List<ComprobanteRegistro> visibles = List.of();
     private final JLabel pieTexto = Ui.texto("", Tipografia.regular(13f), Paleta.TEXTO_SUAVE);
     private int periodo = 0, estado = 0;
 
@@ -78,9 +79,15 @@ public class FacturasClientePanel extends JPanel {
         };
         pie.add(pieTexto);
         Boton estadoCuenta = new Boton("Estado de cuenta", "descargar", Boton.Tipo.CONTORNO_ACERO);
-        estadoCuenta.addActionListener(e -> Navegador.aviso("Pendiente de conectar", "El estado de cuenta en PDF corresponde a ReporteService.", Navegador.TipoAviso.INFO));
+        estadoCuenta.addActionListener(e -> {
+            java.nio.file.Path p = Impresion.elegirDestino("Estado de cuenta " + r.cliente().getNombre(), "pdf", "Estado de cuenta");
+            if (p == null) return;
+            List<util.PdfImagenes.Pagina> paginas = Impresion.reporte("Estado de cuenta",
+                r.cliente().getNombre() + (r.tieneRnc() ? " · RNC " + Formato.rnc(r.cliente().getRncCedula()) : ""), visibles, false);
+            Impresion.guardar("Estado de cuenta guardado", p, () -> Service.Servicios.exportacion.pdf(paginas, p));
+        });
         pie.add(estadoCuenta);
-        add(pie);
+        add(pie, "hmin pref");
         mostrar();
     }
 
@@ -98,9 +105,9 @@ public class FacturasClientePanel extends JPanel {
         } else {
             List<Tabla.Columna<ComprobanteRegistro>> cols = List.of(
                 Tabla.<ComprobanteRegistro>col("e-NCF", 150, ComprobanteRegistro::numero).fuerte(),
-                Tabla.<ComprobanteRegistro>col("Fecha", 110, c -> Formato.fecha(c.fecha())).color(Paleta.TEXTO_SUAVE),
-                Tabla.<ComprobanteRegistro>colDer("Total", 140, c -> Formato.rd(c.totalConSigno())).fuerte(),
-                Tabla.<ComprobanteRegistro>col("Estado DGII", 150, c -> Insignia.estado(c.estado())),
+                Tabla.<ComprobanteRegistro>col("Fecha", 110, c -> Formato.fecha(c.fecha())).color(Paleta.TEXTO_SUAVE).orden(ComprobanteRegistro::fecha),
+                Tabla.<ComprobanteRegistro>colDer("Total", 140, c -> Formato.rd(c.totalConSigno())).fuerte().orden(ComprobanteRegistro::totalConSigno),
+                Tabla.<ComprobanteRegistro>col("Estado DGII", 150, c -> Insignia.estado(c.estado())).orden(c -> c.estado().ordinal()),
                 Tabla.<ComprobanteRegistro>col("", 40, c -> new JLabel(Iconos.de("derecha", 18, new Color(0x9AA8B6)))));
             Tabla<ComprobanteRegistro> t = new Tabla<>(cols, lista);
             t.setToolTipText("Doble clic para ver el comprobante");
@@ -115,6 +122,7 @@ public class FacturasClientePanel extends JPanel {
             sp.getViewport().setBackground(Color.WHITE);
             zona.add(sp);
         }
+        visibles = lista;
         pieTexto.setText("Mostrando " + lista.size() + " de " + todos.size() + " comprobantes");
         zona.revalidate(); zona.repaint();
     }

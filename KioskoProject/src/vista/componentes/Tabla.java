@@ -1,6 +1,10 @@
 package vista.componentes;
 
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 import javax.swing.*;
@@ -13,8 +17,11 @@ public class Tabla<T> extends JTable {
 
     public static final class Columna<T> {
         final String titulo; final int ancho; final int alineacion; final Function<T, Object> valor; boolean fuerte; Color color;
+        Function<T, ? extends Comparable<?>> orden;
         public Columna(String titulo, int ancho, int alineacion, Function<T, Object> valor) { this.titulo = titulo; this.ancho = ancho; this.alineacion = alineacion; this.valor = valor; }
         public Columna<T> fuerte() { fuerte = true; return this; }
+      
+        public Columna<T> orden(Function<T, ? extends Comparable<?>> clave) { orden = clave; return this; }
         public Columna<T> color(Color c) { color = c; return this; }
     }
 
@@ -23,9 +30,11 @@ public class Tabla<T> extends JTable {
 
     private final List<Columna<T>> columnas;
     private final List<T> filas;
+    private int columnaOrden = -1;
+    private boolean ascendente = true;
 
     public Tabla(List<Columna<T>> columnas, List<T> filas) {
-        this.columnas = columnas; this.filas = filas;
+        this.columnas = columnas; this.filas = new ArrayList<>(filas);
         setModel(new AbstractTableModel() {
             @Override public int getRowCount() { return filas.size(); }
             @Override public int getColumnCount() { return columnas.size(); }
@@ -52,10 +61,48 @@ public class Tabla<T> extends JTable {
             TableColumn tc = getColumnModel().getColumn(i);
             tc.setPreferredWidth(columnas.get(i).ancho);
             tc.setCellRenderer(cr);
+            tc.setMinWidth(columnas.get(i).ancho);
         }
+   
+        getTableHeader().addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int c = columnAtPoint(e.getPoint());
+                if (c >= 0 && ordenable(c)) ordenar(c, c == columnaOrden ? !ascendente : true);
+            }
+        });
+    }
+
+    private boolean ordenable(int c) {
+        Columna<T> col = columnas.get(c);
+        return col.orden != null || (!filas.isEmpty() && col.valor.apply(filas.get(0)) instanceof String);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void ordenar(int c, boolean asc) {
+        Columna<T> col = columnas.get(c);
+        T sel = filaSeleccionada();
+        Comparator<T> cmp;
+        if (col.orden != null) cmp = Comparator.comparing(x -> (Comparable) col.orden.apply(x), Comparator.nullsLast(Comparator.naturalOrder()));
+        else cmp = Comparator.comparing(x -> String.valueOf(col.valor.apply(x)), String.CASE_INSENSITIVE_ORDER);
+        filas.sort(asc ? cmp : cmp.reversed());
+        columnaOrden = c; ascendente = asc;
+        ((AbstractTableModel) getModel()).fireTableDataChanged();
+        getTableHeader().repaint();
+        if (sel != null) { int i = filas.indexOf(sel); if (i >= 0) { setRowSelectionInterval(i, i); scrollRectToVisible(getCellRect(i, 0, true)); } }
+    }
+
+
+    @Override public boolean getScrollableTracksViewportWidth() {
+        Container p = getParent();
+        if (!(p instanceof JViewport)) return true;
+        int minimo = 0;
+        for (int i = 0; i < getColumnCount(); i++) minimo += getColumnModel().getColumn(i).getMinWidth();
+        return p.getWidth() >= minimo;
     }
 
     public T filaSeleccionada() { int r = getSelectedRow(); return r < 0 ? null : filas.get(r); }
+    public T fila(int r) { return filas.get(r); }
+    public int indice(T x) { return filas.indexOf(x); }
 
  
     public JComponent enTarjeta() {
@@ -73,7 +120,9 @@ public class Tabla<T> extends JTable {
 
     private final class CabeceraRenderer extends DefaultTableCellRenderer {
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
-            JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, false, false, r, c);
+            String flecha = c == columnaOrden ? (ascendente ? "  \u2191" : "  \u2193") : "";
+            JLabel l = (JLabel) super.getTableCellRendererComponent(t, v + flecha, false, false, r, c);
+            l.setToolTipText(ordenable(c) ? "Ordenar por " + v : null);
             l.setFont(Tipografia.semibold(12f));
             l.setForeground(Paleta.TEXTO_SUAVE);
             l.setBackground(Paleta.GRIS_CLARO);

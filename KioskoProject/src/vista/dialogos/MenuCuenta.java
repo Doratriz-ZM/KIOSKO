@@ -10,6 +10,9 @@ import repository.AlmacenDatos;
 import repository.AlmacenDatos.Resumen;
 import vista.marco.Navegador;
 import vista.tema.*;
+import Service.Sesion;
+import model.Empleado;
+import model.Turno;
 
 
 public class MenuCuenta extends Tarjeta {
@@ -17,17 +20,20 @@ public class MenuCuenta extends Tarjeta {
     public MenuCuenta() {
         super(new MigLayout("insets 0, gap 0, wrap 1, fillx", "[320!]"), 12, 18, 0.30f, 10);
         recortar();
+        Empleado yo = Sesion.empleado();
+        Turno turno = Sesion.turno();
         JPanel u = Ui.transparente(new MigLayout("insets 20 20 12 20, gap 0", "[]12[grow]", "[][]"));
-        u.add(Graficos.avatar("JP", 48, Paleta.AZUL_ACERO), "spany 2");
-        u.add(Ui.texto("José Pedro", Tipografia.semibold(16f), Paleta.CARBON), "wrap");
-        u.add(Ui.texto("jpedro · Cajero", Tipografia.regular(13f), Paleta.TEXTO_SUAVE));
+        u.add(Graficos.avatar(yo == null ? "?" : yo.getIniciales(), 48, Paleta.AZUL_ACERO), "spany 2");
+        u.add(Ui.texto(Sesion.nombre(), Tipografia.semibold(16f), Paleta.CARBON), "wrap");
+        u.add(Ui.texto(yo == null ? "" : yo.getUsuario() + " · " + yo.getRol().getEtiqueta(), Tipografia.regular(13f), Paleta.TEXTO_SUAVE));
         add(u, "growx");
 
-        Bloque turno = new Bloque(new MigLayout("insets 12 14 12 14, gap 0, fillx", "[]8[grow]", "[][]10[]6[]"), Paleta.GRIS_CLARO, 10);
-        turno.add(new JLabel(Iconos.de("efectivo", 18, Paleta.VERDE)), "spany 2, aligny top");
-        turno.add(Ui.texto("Caja 1 · Mostrador", Tipografia.semibold(14f), Paleta.CARBON), "wrap");
-        turno.add(Ui.texto("Turno abierto · " + Formato.fechaLarga(LocalDate.now()), Tipografia.regular(12f), Paleta.TEXTO_SUAVE), "wrap");
-        turno.add(Ui.separador(), "span 2, growx, wrap");
+        Bloque bt = new Bloque(new MigLayout("insets 12 14 12 14, gap 0, fillx", "[]8[grow]", "[][]10[]6[]"), Paleta.GRIS_CLARO, 10);
+        bt.add(new JLabel(Iconos.de("efectivo", 18, turno != null ? Paleta.VERDE : Paleta.TEXTO_SUAVE)), "spany 2, aligny top");
+        bt.add(Ui.texto(Sesion.caja() == null ? "Sin caja" : Sesion.caja().getNombre(), Tipografia.semibold(14f), Paleta.CARBON), "wrap");
+        bt.add(Ui.texto(turno != null ? "Turno abierto · " + turno.getApertura().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM h:mm a")) + " · " + turno.getEmpleadoNombre()
+                : "Sin turno abierto", Tipografia.regular(12f), Paleta.TEXTO_SUAVE), "wrap");
+        bt.add(Ui.separador(), "span 2, growx, wrap");
         JPanel cifras = Ui.transparente(new MigLayout("insets 0, gap 0, fillx", "[60%][40%]"));
         Resumen r;
         try { r = new AlmacenDatos().resumenDia(LocalDate.now()); } catch (java.sql.SQLException e) { r = null; }
@@ -35,12 +41,14 @@ public class MenuCuenta extends Tarjeta {
         cifras.add(Ui.texto("Facturas", Tipografia.regular(11f), Paleta.TEXTO_SUAVE), "wrap");
         cifras.add(Ui.texto(r == null ? "Sin conexión" : Formato.rd(r.total()), Tipografia.bold(14f), Paleta.CARBON));
         cifras.add(Ui.texto(r == null ? "—" : String.valueOf(r.facturas()), Tipografia.bold(14f), Paleta.CARBON));
-        turno.add(cifras, "span 2, growx");
-        add(turno, "growx, gapleft 20, gapright 20, gapbottom 12");
+        bt.add(cifras, "span 2, growx");
+        add(bt, "growx, gapleft 20, gapright 20, gapbottom 12");
 
         add(opcion("usuario", "Mi perfil", null, () -> Dialogos.perfil()), "growx, gapleft 8, gapright 8");
         add(opcion("cambiar", "Cambiar de caja", null, () -> Dialogos.cambiarCaja()), "growx, gapleft 8, gapright 8");
-        add(opcion("efectivo", "Cerrar turno y cuadrar caja", null, () -> Dialogos.cerrarTurno()), "growx, gapleft 8, gapright 8");
+        add(opcion("usuarios", "Cambiar de usuario", null, () -> Dialogos.cambiarUsuario()), "growx, gapleft 8, gapright 8");
+        if (turno != null) add(opcion("efectivo", "Cerrar turno y cuadrar caja", null, () -> Dialogos.cerrarTurno()), "growx, gapleft 8, gapright 8");
+        else add(opcion("efectivo", "Abrir turno", null, () -> Dialogos.abrirTurno()), "growx, gapleft 8, gapright 8");
         add(opcion("teclado", "Atajos de teclado", "F1", () -> Dialogos.atajos()), "growx, gapleft 8, gapright 8");
         add(opcion("ayuda", "Ayuda y soporte", null, () -> Dialogos.ayuda()), "growx, gapleft 8, gapright 8, gapbottom 8");
         add(Ui.separador(), "growx");

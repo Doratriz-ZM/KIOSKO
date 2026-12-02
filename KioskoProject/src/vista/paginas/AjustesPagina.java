@@ -104,18 +104,41 @@ public class AjustesPagina extends Pagina {
         return desplazable(p);
     }
 
-     private JComponent usuarios() {
+    private JComponent usuarios() {
         JPanel p = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1, fill", "[grow,fill]", "[][grow,fill]"));
         JPanel cab = Ui.transparente(new MigLayout("insets 0, gap 12, fillx", "[grow][]"));
         cab.add(Ui.texto("Usuarios y permisos", Tipografia.semibold(14f), Paleta.TEXTO_SUAVE));
+        boolean admin = Service.Sesion.rol().puedeAdministrar();
         Boton n = new Boton("Nuevo usuario", "mas", Boton.Tipo.PRIMARIO);
         n.addActionListener(e -> Dialogos.nuevoUsuario());
+        n.setEnabled(admin);
         cab.add(n);
         p.add(cab, "gapbottom 12");
-        Tarjeta t = new Tarjeta(new BorderLayout());
-        t.add(EstadoVacio.vacio("usuarios", "Aún no hay usuarios en la base de datos",
-            "La base Kiosko no tiene una tabla de usuarios. Cuando se agregue, la lista aparecerá aquí."));
-        p.add(t, "grow");
+        List<model.Empleado> lista;
+        try { lista = Service.Servicios.empleados.listar(); }
+        catch (SQLException e) {
+            Tarjeta t = new Tarjeta(new BorderLayout());
+            t.add(EstadoVacio.vacio("usuarios", "Faltan las tablas de usuarios", e.getMessage()));
+            p.add(t, "grow");
+            return p;
+        }
+        if (!admin) p.add(Ui.ayuda("Solo un administrador puede crear o editar usuarios."), "gapbottom 8");
+        List<Tabla.Columna<model.Empleado>> cols = List.of(
+            Tabla.<model.Empleado>col("", 56, u -> Graficos.avatar(u.getIniciales(), 32, u.isActivo() ? Paleta.AZUL_ACERO : Paleta.TEXTO_TENUE)),
+            Tabla.<model.Empleado>col("Nombre", 220, model.Empleado::getNombre).fuerte(),
+            Tabla.<model.Empleado>col("Usuario", 140, model.Empleado::getUsuario),
+            Tabla.<model.Empleado>col("Rol", 150, u -> u.getRol().getEtiqueta()),
+            Tabla.<model.Empleado>col("Teléfono", 130, u -> u.getTelefono() == null ? "—" : u.getTelefono()),
+            Tabla.<model.Empleado>col("Estado", 120, u -> u.isActivo() ? Insignia.suave("Activo", Paleta.OK_FONDO, Paleta.OK_TEXTO) : Insignia.suave("Inactivo", Paleta.GRIS_CLARO, Paleta.TEXTO_SUAVE)).orden(u -> u.isActivo() ? 0 : 1));
+        Tabla<model.Empleado> t = new Tabla<>(cols, lista);
+        t.setToolTipText(admin ? "Doble clic para editar" : null);
+        t.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                model.Empleado u = t.filaSeleccionada();
+                if (e.getClickCount() == 2 && u != null && admin) Dialogos.usuario(u);
+            }
+        });
+        p.add(t.enTarjeta(), "grow");
         return p;
     }
 

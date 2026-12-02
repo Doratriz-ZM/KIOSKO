@@ -9,14 +9,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import vista.marco.VentanaPrincipal;
 
-/**
- * Punto de entrada de la VISTA de Kiosko (solo interfaz, con datos de ejemplo).
- *
- *   java -cp "lib/*;vista/out" vista.App            (Windows)
- *   java -cp "lib/*:vista/out" vista.App            (macOS / Linux)
- *
- * Argumento opcional: --pagina=Ventas  abre directamente esa página sin pasar por el inicio de sesión.
- */
+
 public final class App {
 
     public static void main(String[] args) {
@@ -73,8 +66,16 @@ public final class App {
         d.put("TitlePane.inactiveBackground", "#0F1D2B");
         d.put("TitlePane.inactiveForeground", "#9FB3C8");
         d.put("TitlePane.buttonHoverBackground", "#1F3A52");
+        d.put("TitlePane.buttonPressedBackground", "#2E5270");
+        d.put("TitlePane.closeHoverBackground", "#C42B1C");
+        d.put("TitlePane.closeHoverForeground", "#FFFFFF");
+        d.put("TitlePane.unifiedBackground", "false");
+        d.put("TitlePane.embeddedForeground", "#FFFFFF");
         FlatLaf.setGlobalExtraDefaults(d);
         FlatLightLaf.setup();
+        
+        net.miginfocom.layout.PlatformDefaults.setHorizontalScaleFactor(1f);
+        net.miginfocom.layout.PlatformDefaults.setVerticalScaleFactor(1f);
         UIManager.put("defaultFont", UIManager.getFont("defaultFont").deriveFont(14f));
     }
 }

@@ -4,7 +4,8 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
 
-import abstractas.ComprobanteFiscal;
+import model.CierreConsolidadoColmado;
+import model.abstractas.ComprobanteFiscal;
 import model.Cliente;
 import model.DetalleVenta;
 import model.FacturaElectronica;
@@ -50,7 +51,7 @@ public final class AlmacenDatos {
        
         public double totalConSigno() { return esNotaCredito() ? -total : total; }
         public String numero() {
-            if (encf != null) return encf;
+            if (encf != null && !esCierre()) return encf;
             LocalDate d = fechaCierre != null ? fechaCierre : fecha;
             return String.format("Cierre %02d/%02d/%d", d.getDayOfMonth(), d.getMonthValue(), d.getYear());
         }
@@ -108,9 +109,12 @@ public final class AlmacenDatos {
 
     public List<ClienteRegistro> listarClientes() throws SQLException {
         LocalDate ini = LocalDate.now().withDayOfMonth(1);
+        boolean contacto = Esquema.existe("ClienteContacto");
         String sql = "SELECT p.persona_id, p.nombre, p.rnc, c.tipo_comprobante, c.direccion, c.telefono, "
+                + (contacto ? "cc.correo, " : "NULL AS correo, ")
                 + "ISNULL(m.facturas, 0) AS facturas_mes, ISNULL(m.total, 0) AS total_mes "
                 + "FROM Cliente c JOIN Persona p ON p.persona_id = c.persona_id "
+                + (contacto ? "LEFT JOIN ClienteContacto cc ON cc.persona_id = c.persona_id " : "")
                 + "LEFT JOIN (SELECT f.cliente_id, COUNT(*) AS facturas, SUM(cf.total) AS total "
                 + "           FROM FacturaElectronica f JOIN ComprobanteFiscal cf ON cf.comprobante_id = f.comprobante_id "
                 + "           WHERE cf.estado_dgii <> 'ANULADO' AND cf.fecha_emision >= ? AND cf.fecha_emision < ? "
@@ -122,7 +126,8 @@ public final class AlmacenDatos {
             ps.setDate(2, java.sql.Date.valueOf(ini.plusMonths(1)));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Cliente cl = new Cliente(rs.getString("nombre"), rs.getString("telefono"), rs.getString("direccion"), rs.getString("rnc"), null);
+                    Cliente cl = new Cliente(rs.getString("persona_id"), rs.getString("nombre"), rs.getString("rnc"), rs.getString("tipo_comprobante"),
+                        rs.getString("direccion"), rs.getString("telefono"), rs.getString("correo"));
                     l.add(new ClienteRegistro(rs.getString("persona_id"), cl, rs.getString("tipo_comprobante"), rs.getInt("facturas_mes"), rs.getDouble("total_mes")));
                 }
             }
@@ -201,15 +206,27 @@ public final class AlmacenDatos {
             List<ComprobanteRegistro> l = new ArrayList<>();
             for (Object[] f : filas) {
                 int id = (Integer) f[0]; String encf = (String) f[1], clase = (String) f[3]; LocalDate fecha = (LocalDate) f[4];
-                Cliente cliente = f[9] == null ? null : new Cliente((String) f[10], (String) f[13], (String) f[12], (String) f[11], null);
+                Cliente cliente = f[9] == null ? null : new Cliente((String) f[9], (String) f[10], (String) f[11], null, (String) f[12], (String) f[13], null);
                 ComprobanteFiscal modelo = null;
                 List<DetalleVenta> lineas = detalles.getOrDefault(id, List.of());
                 if (clase.equals("FAC")) {
-                    FacturaElectronica fe = new FacturaElectronica(encf, fecha, cliente);
-                    for (DetalleVenta d : lineas) fe.agregarDetalle(d);
+                    FacturaElectronica fe = new FacturaElectronica(encf, fecha, cliente, (String) f[2]);
+                    
+                    
+                    
+                    for (DetalleVenta d : lineas) fe.agregarDetalle(new DetalleVenta(d.getProducto(), d.getCantidad()));
                     modelo = fe;
                 } else if (clase.equals("NCR")) {
-                    modelo = new NotaCredito(encf, fecha, (String) f[14], (Double) f[8]);
+                    FacturaElectronica origen = f[16] == null ? null : new FacturaElectronica((String) f[16], fecha, cliente);
+                    if (origen != null && f[15] != null) origen.setId((Integer) f[15]);
+                    modelo = new NotaCredito(encf, fecha, origen, (String) f[14]);
+                } else if (clase.equals("CIE")) {
+                    modelo = new CierreConsolidadoColmado(encf, f[17] != null ? (LocalDate) f[17] : fecha);
+                }
+                if (modelo != null) {
+                    modelo.setId(id);
+                    EstadoDGII e = EstadoDGII.deBD((String) f[5]);
+                    if (e != null) modelo.setEstado(model.EstadoDGII.valueOf(e.name()));
                 }
                 l.add(new ComprobanteRegistro(id, clase, (String) f[2], encf, fecha, EstadoDGII.deBD((String) f[5]),
                     (Double) f[6], (Double) f[7], (Double) f[8], (String) f[9], cliente, modelo, lineas,
