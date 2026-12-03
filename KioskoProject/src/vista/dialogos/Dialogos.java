@@ -233,7 +233,7 @@ public final class Dialogos {
         Caja[] elegida = {null};
         for (CajaService.EstadoCaja ec : cajas) {
             boolean esActual = actual != null && actual.getId() == ec.caja().getId();
-            String estado = esActual ? "En uso por ti" : ec.libre() ? "Disponible · se abrirá un turno nuevo"
+            String estado = esActual ? "En uso por ti" : ec.libre() ? "Sin turno · podrás abrir uno con su fondo inicial"
                 : "Turno abierto por " + ec.turno().getEmpleadoNombre() + " · lo continuarás tú";
             Bloque f = new Bloque(new MigLayout("insets 14 16 14 16, gap 0, fillx", "[]14[grow][]", "[][]"), esActual ? new Color(0xF3F8F5) : Color.WHITE, 10).borde(esActual ? Paleta.VERDE : Paleta.LINEA, esActual ? 2f : 1f);
             f.add(Graficos.iconoEnRecuadro("caja", 38, 20, esActual ? Paleta.VERDE_SUAVE : Paleta.GRIS_CLARO, esActual ? Paleta.VERDE : Paleta.AZUL_PETROLEO, 8), "spany 2");
@@ -254,7 +254,8 @@ public final class Dialogos {
                 Navegador.cerrar();
                 Navegador.actualizarSesion();
                 Navegador.aviso("Ahora estás en " + elegida[0].getNombreCorto(),
-                    t[0] == null ? null : "Turno abierto desde " + t[0].getApertura().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")), Navegador.TipoAviso.EXITO);
+                    t[0] == null ? "Sin turno abierto" : "Turno abierto desde " + t[0].getApertura().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a")), Navegador.TipoAviso.EXITO);
+                if (Servicios.cajas.puedeAbrirTurno()) abrirTurno();
             }
         });
         m.abrir();
@@ -275,11 +276,12 @@ public final class Dialogos {
                 : "Ejecuta kiosko_usuarios.sql para registrar turnos y cuadres de caja.", Navegador.TipoAviso.ERROR);
             return;
         }
-        Resumen r; double vendido;
-        try { r = new AlmacenDatos().resumen(turno.getApertura().toLocalDate(), LocalDate.now().plusDays(1)); vendido = Servicios.cajas.ventasDelTurno(turno); }
+        CajaService.ResumenTurno r;
+        try { r = Servicios.cajas.resumenTurno(turno); }
         catch (SQLException e) { Navegador.aviso("No se pudo leer la base", e.getMessage(), Navegador.TipoAviso.ERROR); return; }
+        double vendido = r.neto();
         ModalBase m = new ModalBase("Cerrar turno y cuadrar caja", Sesion.nombreCaja() + " · abierto " + turno.getApertura().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM h:mm a")) + " por " + turno.getEmpleadoNombre(), 720);
-        JPanel cols = Ui.transparente(new MigLayout("insets 0, gap 24, fillx", "[grow,fill][grow,fill]"));
+        JPanel cols = Ui.transparente(new MigLayout("insets 0, gap 24, fillx", "[grow,fill,sg c][grow,fill,sg c]"));
         JPanel izq = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1, fillx", "[grow,fill]"));
         izq.add(ModalBase.seccion("Ventas del turno"), "gapbottom 8");
         Bloque res = new Bloque(new MigLayout("insets 14 16 14 16, gap 8, wrap 2, fillx", "[grow][]"), Paleta.GRIS_CLARO, 10);
@@ -290,6 +292,8 @@ public final class Dialogos {
         double esperado = turno.getFondoInicial() + vendido;
         res.add(Ui.texto("Debe haber en caja", Tipografia.semibold(14f), Paleta.CARBON)); res.add(Ui.texto(Formato.rd(esperado), Tipografia.bold(16f), Paleta.CARBON), "alignx right");
         izq.add(res);
+        if (!r.exacto()) izq.add(Ui.parrafo("Incluye todas las ventas desde el " + Formato.fecha(turno.getApertura().toLocalDate())
+            + ". Ejecuta kiosko_turnos.sql para contar solo las de este turno.", Tipografia.regular(12f), Paleta.COND_TEXTO, 300), "growx, gaptop 8");
         cols.add(izq, "aligny top");
 
         JPanel der = Ui.transparente(new MigLayout("insets 0, gap 10, wrap 2, fillx", "[grow,fill][grow,fill]"));
@@ -297,8 +301,8 @@ public final class Dialogos {
         String[] nombres = {"RD$ 2,000", "RD$ 1,000", "RD$ 500", "RD$ 200", "RD$ 100", "RD$ 50"};
         int[] valores = {2000, 1000, 500, 200, 100, 50};
         Campo[] billetes = new Campo[nombres.length];
-        for (int i = 0; i < nombres.length; i++) { billetes[i] = Campo.texto(nombres[i], "", "0"); der.add(billetes[i]); }
-        Campo monedas = Campo.texto("Monedas (monto RD$)", "", "0.00");
+        for (int i = 0; i < nombres.length; i++) { billetes[i] = Campo.texto(nombres[i], "", "0").soloNumeros(4, false); der.add(billetes[i], "wmin 0"); }
+        Campo monedas = Campo.texto("Monedas (monto RD$)", "", "0.00").soloNumeros(7, true);
         der.add(monedas, "span 2");
         cols.add(der, "aligny top");
         m.cuerpo.add(cols, "growx, wrap");
@@ -334,8 +338,8 @@ public final class Dialogos {
                 Navegador.actualizarSesion();
                 double d = t[0].getDiferencia();
                 Navegador.aviso("Turno cerrado", "Contado " + Formato.rd(t[0].getEfectivoContado()) + (d == 0 ? " · caja cuadrada" : (d > 0 ? " · sobran " : " · faltan ") + Formato.rd(Math.abs(d))), Navegador.TipoAviso.EXITO);
-                confirmar("Turno cerrado", "El cuadre quedó guardado. ¿Quieres cerrar la sesión o abrir un turno nuevo en " + Sesion.nombreCaja() + "?", "Cerrar sesión", false,
-                    () -> { Sesion.cerrar(); Navegador.cerrarSesion(); });
+                confirmar("Turno cerrado", "El cuadre quedó guardado y " + Sesion.nombreCaja() + " quedó sin turno. Cierra la sesión o, si sigues vendiendo, usa «Abrir turno» en el menú de tu cuenta.",
+                    "Cerrar sesión", false, () -> { Sesion.cerrar(); Navegador.cerrarSesion(); });
             }
         });
         m.abrir();
@@ -344,7 +348,7 @@ public final class Dialogos {
     public static void abrirTurno() {
         ModalBase m = new ModalBase("Abrir turno", Sesion.nombreCaja() + " · " + Sesion.nombre(), 460,
             Graficos.iconoEnRecuadro("efectivo", 44, 22, Paleta.VERDE_SUAVE, Paleta.VERDE, 10));
-        Campo fondo = Campo.texto("Fondo inicial en caja", "", "0.00").prefijo("RD$").enfocado();
+        Campo fondo = Campo.texto("Fondo inicial en caja", "", "0.00").prefijo("RD$").soloNumeros(7, true).enfocado();
         m.cuerpo.add(fondo, "growx, wrap");
         m.cuerpo.add(Ui.parrafo("Es el efectivo con el que empieza la caja (para dar cambio). Se suma a lo esperado al cuadrar.", Tipografia.regular(12f), Paleta.TEXTO_SUAVE, 380), "growx, gaptop 10");
         m.botonCancelar();
@@ -423,7 +427,7 @@ public final class Dialogos {
         Segmentado mov = new Segmentado(0, "Entrada", "Salida", "Conteo físico");
         m.cuerpo.add(mov, "growx, h 44!, wrap, gapbottom 14");
         JPanel f = Ui.transparente(new MigLayout("insets 0, gap 16, fillx", "[grow,fill][grow,fill]"));
-        Campo cant = Campo.texto("Cantidad", "", "0").enfocado();
+        Campo cant = Campo.texto("Cantidad", "", "0").soloNumeros(6, false).enfocado();
         f.add(cant);
         String[][] motivos = {{"Compra a suplidor", "Devolución de cliente", "Corrección"},
                               {"Producto dañado", "Vencido", "Consumo interno", "Corrección"},

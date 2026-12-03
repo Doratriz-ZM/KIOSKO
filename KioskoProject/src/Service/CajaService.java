@@ -52,8 +52,36 @@ public class CajaService {
 
     private Turno turnoPara(Empleado e, Caja c) throws SQLException {
         if (!disponible() || e.getId() == null || c.getId() == 0) return null;
-        Turno t = bd.turnoAbierto(c);
-        return t != null ? t : bd.abrirTurno(c, e, 0);
+        return bd.turnoAbierto(c);
+    }
+
+    public boolean puedeAbrirTurno() {
+        return Sesion.activa() && Sesion.turno() == null && disponible()
+            && Sesion.empleado().getId() != null && Sesion.caja() != null && Sesion.caja().getId() != 0;
+    }
+
+    public record ResumenTurno(int facturas, double subtotal, double itbis, int notas, double totalNotas, boolean exacto) {
+        public double neto() { return Math.round((subtotal + itbis - totalNotas) * 100) / 100.0; }
+    }
+
+    public ResumenTurno resumenTurno(Turno t) throws SQLException {
+        if (t != null && bd.registraComprobantes()) {
+            double[] r = bd.resumenTurno(t.getId());
+            return new ResumenTurno((int) r[0], r[1], r[2], (int) r[3], r[4], true);
+        }
+        LocalDate desde = t == null ? LocalDate.now() : t.getApertura().toLocalDate();
+        AlmacenDatos.Resumen r = new AlmacenDatos().resumen(desde, LocalDate.now().plusDays(1));
+        return new ResumenTurno(r.facturas(), r.subtotal(), r.itbis(), r.notas(), r.totalNotas(), false);
+    }
+
+    public void registrar(model.abstractas.ComprobanteFiscal c) {
+        Turno t = Sesion.turno();
+        if (t == null || c == null || c.getId() == null || !bd.registraComprobantes()) return;
+        try {
+            bd.vincular(t.getId(), c.getId());
+        } catch (SQLException e) {
+            System.err.println("No se pudo asociar el comprobante " + c.getEncf() + " al turno: " + e.getMessage());
+        }
     }
 
  
@@ -70,9 +98,7 @@ public class CajaService {
 
   
     public double ventasDelTurno(Turno t) throws SQLException {
-        LocalDate desde = t == null ? LocalDate.now() : t.getApertura().toLocalDate();
-        AlmacenDatos.Resumen r = new AlmacenDatos().resumen(desde, LocalDate.now().plusDays(1));
-        return Math.round((r.total() - r.totalNotas()) * 100) / 100.0;
+        return resumenTurno(t).neto();
     }
 
     public Turno cerrarTurno(double efectivoContado, String observaciones) throws SQLException {

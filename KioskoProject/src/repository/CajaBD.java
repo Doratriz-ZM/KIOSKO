@@ -75,6 +75,33 @@ public class CajaBD {
         }
     }
 
+    public boolean registraComprobantes() { return Esquema.existe("TurnoComprobante"); }
+
+    public void vincular(int turnoId, int comprobanteId) throws SQLException {
+        try (Connection c = ConexionBD.abrir(); PreparedStatement ps = c.prepareStatement("INSERT INTO TurnoComprobante (turno_id, comprobante_id) VALUES (?, ?)")) {
+            ps.setInt(1, turnoId);
+            ps.setInt(2, comprobanteId);
+            ps.executeUpdate();
+        }
+    }
+
+    public double[] resumenTurno(int turnoId) throws SQLException {
+        String sql = "SELECT cf.clase, COUNT(*), SUM(cf.subtotal), SUM(cf.itbis), SUM(cf.total) FROM TurnoComprobante tc "
+                   + "JOIN ComprobanteFiscal cf ON cf.comprobante_id = tc.comprobante_id "
+                   + "WHERE tc.turno_id = ? AND cf.estado_dgii NOT IN ('ANULADO', 'RECHAZADO') GROUP BY cf.clase";
+        double[] r = new double[5];
+        try (Connection c = ConexionBD.abrir(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, turnoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if ("FAC".equals(rs.getString(1))) { r[0] = rs.getInt(2); r[1] = rs.getDouble(3); r[2] = rs.getDouble(4); }
+                    else if ("NCR".equals(rs.getString(1))) { r[3] = rs.getInt(2); r[4] = rs.getDouble(5); }
+                }
+            }
+        }
+        return r;
+    }
+
     private static void requerir() throws SQLException {
         if (!Esquema.existe("Turno")) throw Esquema.faltaScript("Caja/Turno");
     }

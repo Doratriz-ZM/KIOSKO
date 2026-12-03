@@ -108,7 +108,8 @@ public class LoginPagina extends JPanel {
             if (recordar.isSelected()) PREFS.put("usuario", e.getUsuario()); else PREFS.remove("usuario");
             PREFS.putInt("caja", c.getId());
             Navegador.entrar();
-            Navegador.aviso("Bienvenido, " + e.getNombre(), c.getNombreCorto() + (Sesion.turno() != null ? " · turno abierto" : ""), Navegador.TipoAviso.EXITO);
+            Navegador.aviso("Bienvenido, " + e.getNombre(), c.getNombreCorto() + (Sesion.turno() != null ? " · turno abierto" : " · sin turno"), Navegador.TipoAviso.EXITO);
+            if (Servicios.cajas.puedeAbrirTurno()) vista.dialogos.Dialogos.abrirTurno();
         } catch (IllegalArgumentException | IllegalStateException ex) {
             error.setText(ex.getMessage());
         } catch (java.sql.SQLException ex) {

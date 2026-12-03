@@ -143,4 +143,23 @@ public class Campo extends JPanel {
 
     public JComponent control() { return control; }
     public JTextField campoTexto() { return (JTextField) control; }
+
+    public Campo soloNumeros(int maxDigitos, boolean decimales) {
+        ((javax.swing.text.AbstractDocument) campoTexto().getDocument()).setDocumentFilter(new javax.swing.text.DocumentFilter() {
+            private boolean valido(String t) {
+                String patron = decimales ? "\\d{0," + maxDigitos + "}(\\.\\d{0,2})?" : "\\d{0," + maxDigitos + "}";
+                return t.matches(patron);
+            }
+            @Override public void insertString(FilterBypass fb, int off, String s, javax.swing.text.AttributeSet a) throws javax.swing.text.BadLocationException {
+                replace(fb, off, 0, s, a);
+            }
+            @Override public void replace(FilterBypass fb, int off, int len, String s, javax.swing.text.AttributeSet a) throws javax.swing.text.BadLocationException {
+                String actual = fb.getDocument().getText(0, fb.getDocument().getLength());
+                String nuevo = actual.substring(0, off) + (s == null ? "" : s.replace(",", "")) + actual.substring(off + len);
+                if (valido(nuevo)) super.replace(fb, off, len, s == null ? null : s.replace(",", ""), a);
+                else Toolkit.getDefaultToolkit().beep();
+            }
+        });
+        return this;
+    }
 }

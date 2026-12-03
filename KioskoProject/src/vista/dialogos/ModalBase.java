@@ -30,7 +30,7 @@ public class ModalBase extends Tarjeta {
         cerrar.addActionListener(e -> Navegador.cerrar());
         cab.add(cerrar, "spany 2, aligny top, wrap");
         if (subtitulo != null) cab.add(Ui.texto(subtitulo, Tipografia.regular(14f), Paleta.TEXTO_SUAVE), "gaptop 4" + (iconoTitulo == null ? "" : ", skip 1"));
-        add(cab, "hmin pref");
+        add(cab, "hmin pref, wmin 0");
 
         cuerpo = Ui.transparente(new MigLayout("insets 16 32 24 32, gap 0, fillx", "[grow,fill]"));
      
@@ -40,7 +40,7 @@ public class ModalBase extends Tarjeta {
         sp.setOpaque(false);
         sp.getViewport().setOpaque(false);
         sp.getVerticalScrollBar().setUnitIncrement(16);
-        add(sp, "hmin 80");
+        add(sp, "hmin 80, wmin 0");
 
         JPanel pie = new JPanel(new MigLayout("insets 20 32 22 32, gap 12, fillx", "[grow][]")) {
             @Override protected void paintComponent(Graphics g) { g.setColor(Paleta.LINEA); g.fillRect(0, 0, getWidth(), 1); }
@@ -48,9 +48,9 @@ public class ModalBase extends Tarjeta {
         pie.setOpaque(false);
         pieIzq = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1"));
         pieDer = Ui.transparente(new MigLayout("insets 0, gap 12"));
-        pie.add(pieIzq, "growx");
+        pie.add(pieIzq, "growx, wmin 0");
         pie.add(pieDer);
-        add(pie, "hmin pref");
+        add(pie, "hmin pref, wmin 0");
     }
 
     @Override public Dimension getPreferredSize() {

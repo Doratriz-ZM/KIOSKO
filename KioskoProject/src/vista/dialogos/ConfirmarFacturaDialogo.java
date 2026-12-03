@@ -81,7 +81,7 @@ public class ConfirmarFacturaDialogo extends ModalBase {
         cuerpo.add(pagos, "growx, wrap, gapbottom 18");
 
         JPanel monto = Ui.transparente(new MigLayout("insets 0, gap 16, fillx", "[grow,fill][grow,fill]", "[][]"));
-        Campo recibido = Campo.texto("Monto recibido", "500.00", null).prefijo("RD$").enfocado();
+        Campo recibido = Campo.texto("Monto recibido", "500.00", null).prefijo("RD$").soloNumeros(9, true).enfocado();
         monto.add(recibido, "spany 2");
         monto.add(Ui.texto("Devolver al cliente", Tipografia.semibold(13f), Paleta.TEXTO_SUAVE), "wrap, gapbottom 6");
         bloqueCambio.add(Ui.texto("Cambio", Tipografia.semibold(14f), Paleta.OK_TEXTO));
@@ -119,6 +119,7 @@ public class ConfirmarFacturaDialogo extends ModalBase {
             emitir.setEnabled(false);
             boolean ok = ModalBase.intentar("No se pudo emitir la factura", () -> {
                 f[0] = Servicios.facturacion().emitirFactura(cl, lineas, tipoEcf);
+                Servicios.cajas.registrar(f[0]);
                
                 Servicios.envioDGII().enviar(f[0]);
                 Servicios.envioDGII().resolver(f[0]);

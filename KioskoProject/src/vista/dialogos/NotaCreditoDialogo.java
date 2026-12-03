@@ -60,6 +60,7 @@ public class NotaCreditoDialogo extends ModalBase {
                 if (acreditar.getDetalles().isEmpty()) throw new IllegalArgumentException("Elige al menos un producto a acreditar.");
                 String codigo = ((String) ((JComboBox<?>) tipoMod.control()).getSelectedItem()).substring(0, 1);
                 nc[0] = Servicios.facturacion().emitirNotaCredito(acreditar, ModalBase.texto(motivo) + " (código " + codigo + ")");
+                Servicios.cajas.registrar(nc[0]);
                 Servicios.envioDGII().enviar(nc[0]);
                 Servicios.envioDGII().resolver(nc[0]);
             });
