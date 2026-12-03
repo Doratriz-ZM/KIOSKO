@@ -131,8 +131,8 @@ public class ConfirmarFacturaDialogo extends ModalBase {
             Dialogos.facturaEmitida(f[0], efectivo ? Math.max(0, rec - totalCobrar) : 0);
         });
         pieDer.setLayout(new MigLayout("insets 0, gap 12"));
-        pieDer.add(cancelar, "w 280!, h 52!");
-        pieDer.add(emitir, "w 280!, h 52!");
+        pieDer.add(cancelar, "w 120:280:280, h 52!");
+        pieDer.add(emitir, "w 160:280:280, h 52!");
     }
 
     private void elegirTipo(int t) {

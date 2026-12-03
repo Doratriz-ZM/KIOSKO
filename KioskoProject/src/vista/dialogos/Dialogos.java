@@ -178,13 +178,14 @@ public final class Dialogos {
         Campo tel = Campo.texto("Teléfono", yo.getTelefono() == null ? "" : yo.getTelefono(), "809-000-0000").icono("telefono");
         f.add(nombre); f.add(usuario); f.add(correo); f.add(tel);
         m.cuerpo.add(f, "growx, wrap");
-        Bloque clave = new Bloque(new MigLayout("insets 12 14 12 14, gap 0, fillx", "[]12[grow][]", "[][]"), Paleta.GRIS_CLARO, 10);
+        Bloque clave = new Bloque(new MigLayout("insets 12 14 12 14, gap 0, fillx", "[]12[grow,fill]16[]", "[][]"), Paleta.GRIS_CLARO, 10);
         clave.add(new JLabel(Iconos.de("llave", 20, Paleta.AZUL_PETROLEO)), "spany 2");
         clave.add(Ui.texto("Contraseña", Tipografia.semibold(14f), Paleta.CARBON));
         Boton cambiar = new Boton("Cambiar", null, Boton.Tipo.CONTORNO_ACERO, 36);
         cambiar.addActionListener(e -> cambiarClave());
         clave.add(cambiar, "spany 2, wrap");
-        clave.add(Ui.ayuda(EmpleadoService.modoPruebas() ? "Modo pruebas: el inicio de sesión no pide contraseña" : "Usa al menos 8 caracteres con letras y números"));
+        clave.add(Ui.parrafo(EmpleadoService.modoPruebas() ? "Modo pruebas: el inicio de sesión no pide contraseña" : "Usa al menos 8 caracteres con letras y números",
+            Tipografia.regular(12f), Paleta.TEXTO_SUAVE, 320), "wmin 0, growx");
         m.cuerpo.add(clave, "growx, gaptop 16");
         m.botonCancelar();
         m.botonPrincipal("Guardar", null, () -> {

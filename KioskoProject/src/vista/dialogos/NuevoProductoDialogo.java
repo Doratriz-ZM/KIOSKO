@@ -29,8 +29,36 @@ public class NuevoProductoDialogo extends ModalBase {
         JPanel izq = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1, fillx", "[212!]"));
         if (e) {
             JPanel fp = Ui.transparente(new MigLayout("insets 0, gap 0, wrap 1, fillx", "[grow,fill]"));
-            fp.add(Graficos.fotoProducto(editar, 212, 180, 12), "h 180!");
-            fp.add(Ui.ayuda("Foto: recursos/productos/" + editar.getCodigo() + ".jpg"), "alignx center, gaptop 8");
+            JPanel marco = Ui.transparente(new BorderLayout());
+            marco.add(Graficos.fotoProducto(editar, 212, 180, 12));
+            marco.setCursor(Ui.mano());
+            marco.setToolTipText("Cambiar foto");
+            fp.add(marco, "h 180!");
+            JLabel cambiar = Ui.enlace("Cambiar foto");
+            JLabel elegida = Ui.texto(" ", Tipografia.regular(11f), Paleta.VERDE);
+            Runnable elegir = () -> {
+                java.io.File f = elegirFoto();
+                if (f == null) return;
+                foto = f;
+                elegida.setText("✓ " + (f.getName().length() > 24 ? f.getName().substring(0, 23) + "…" : f.getName()));
+                try {
+                    java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(f);
+                    if (img != null) {
+                        double s = Math.max(212.0 / img.getWidth(), 180.0 / img.getHeight());
+                        Image esc = img.getScaledInstance((int) Math.round(img.getWidth() * s), (int) Math.round(img.getHeight() * s), Image.SCALE_SMOOTH);
+                        JLabel vista = new JLabel(new ImageIcon(esc));
+                        marco.removeAll();
+                        marco.add(vista);
+                        marco.revalidate();
+                        marco.repaint();
+                    }
+                } catch (java.io.IOException ignored) {
+                }
+            };
+            Ui.alClic(marco, elegir);
+            Ui.alClic(cambiar, elegir);
+            fp.add(cambiar, "alignx center, gaptop 8");
+            fp.add(elegida, "alignx center");
             izq.add(fp, "gapbottom 16");
         } else {
             Bloque zona = new Bloque(new MigLayout("insets 0, gap 0, wrap 1, align center center", "[center]"), Paleta.GRIS_CLARO, 12).borde(new Color(0xAFC1D3), 1.5f).discontinuo();
@@ -42,11 +70,8 @@ public class NuevoProductoDialogo extends ModalBase {
             JLabel elegida = Ui.texto(" ", Tipografia.regular(11f), Paleta.VERDE);
             zona.add(elegida, "gaptop 4");
             Ui.alClic(zona, () -> {
-                JFileChooser fc = new JFileChooser();
-                fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Imágenes (PNG, JPG)", "png", "jpg", "jpeg"));
-                if (fc.showOpenDialog(Navegador.marco()) != JFileChooser.APPROVE_OPTION) return;
-                java.io.File f = fc.getSelectedFile();
-                if (f.length() > 2_000_000) { Navegador.aviso("La foto pesa más de 2 MB", "Elige una imagen más pequeña.", Navegador.TipoAviso.ERROR); return; }
+                java.io.File f = elegirFoto();
+                if (f == null) return;
                 foto = f;
                 elegida.setText("✓ " + (f.getName().length() > 24 ? f.getName().substring(0, 23) + "…" : f.getName()));
             });
@@ -116,6 +141,15 @@ public class NuevoProductoDialogo extends ModalBase {
         });
     }
 
+
+    private static java.io.File elegirFoto() {
+        JFileChooser fc = new JFileChooser();
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Imágenes (PNG, JPG)", "png", "jpg", "jpeg"));
+        if (fc.showOpenDialog(Navegador.marco()) != JFileChooser.APPROVE_OPTION) return null;
+        java.io.File f = fc.getSelectedFile();
+        if (f.length() > 2_000_000) { Navegador.aviso("La foto pesa más de 2 MB", "Elige una imagen más pequeña.", Navegador.TipoAviso.ERROR); return null; }
+        return f;
+    }
 
     private void copiarFoto(String cod) throws java.io.IOException {
         if (foto == null) return;

@@ -17,9 +17,14 @@ public final class Graficos {
 
   
     public static JComponent logo(int tam, boolean conNombre, Color colorNombre) {
+        return logo(tam, conNombre ? "Kiosko" : null, colorNombre);
+    }
+
+    public static JComponent logo(int tam, String nombre, Color colorNombre) {
+        boolean conNombre = nombre != null;
         return new JComponent() {
             final Font f = Tipografia.semibold(tam * 0.72f);
-            { setPreferredSize(new Dimension(conNombre ? tam + 10 + getFontMetrics(f).stringWidth("Kiosko") : tam, tam)); }
+            { setPreferredSize(new Dimension(conNombre ? tam + 10 + getFontMetrics(f).stringWidth(nombre) : tam, tam)); }
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Ui.aa(g);
                 int y = (getHeight() - tam) / 2;
@@ -27,7 +32,7 @@ public final class Graficos {
                 if (conNombre) {
                     g2.setFont(f); g2.setColor(colorNombre);
                     FontMetrics fm = g2.getFontMetrics();
-                    g2.drawString("Kiosko", tam + 10, (getHeight() - fm.getHeight()) / 2f + fm.getAscent());
+                    g2.drawString(nombre, tam + 10, (getHeight() - fm.getHeight()) / 2f + fm.getAscent());
                 }
                 g2.dispose();
             }

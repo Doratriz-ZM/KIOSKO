@@ -20,7 +20,7 @@ public class EmpleadoService {
     }
 
     public static boolean modoPruebas() {
-        return Boolean.parseBoolean(ConexionBD.config().getProperty("modoPruebas", "true").trim());
+        return Boolean.parseBoolean(ConexionBD.config().getProperty("modoPruebas", "false").trim());
     }
 
     public Empleado autenticar(String usuario, String clave) throws SQLException {

@@ -30,7 +30,7 @@ public class LoginPagina extends JPanel {
 
         JPanel marca = new JPanel(new MigLayout("insets 64 64 64 64, gap 0, wrap 1, fillx", "[grow]", "[]push[][]24[]push"));
         marca.setBackground(Paleta.AZUL_PETROLEO);
-        marca.add(Logos.componente(Logos.VERTICAL, 120));
+        marca.add(Graficos.logo(44, true, Color.WHITE));
         marca.add(Ui.parrafo("Vende, factura y valida tus e-CF en un solo lugar.", Tipografia.semibold(38f), Color.WHITE, 560));
         marca.add(Ui.parrafo("Punto de venta para colmados y kioscos con facturación electrónica DGII.", Tipografia.regular(16f), Paleta.MENU_TEXTO, 460), "gaptop 20");
         JPanel lista = Ui.transparente(new MigLayout("insets 0, gap 12, wrap 2"));

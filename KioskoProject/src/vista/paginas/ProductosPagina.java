@@ -127,7 +127,11 @@ public class ProductosPagina extends Pagina {
         ajustar.addActionListener(e -> Dialogos.ajustarStock(p));
         cab.add(ajustar);
         t.add(cab, "gapbottom 14");
-        t.add(Graficos.fotoProducto(p, 248, 96, 8), "h 96!, wmin 0, gapbottom 14");
+        JComponent foto = Graficos.fotoProducto(p, 248, 96, 8);
+        foto.setCursor(Ui.mano());
+        foto.setToolTipText("Cambiar foto o editar todos los datos");
+        Ui.alClic(foto, () -> new NuevoProductoDialogo(p).abrir());
+        t.add(foto, "h 96!, wmin 0, gapbottom 14");
         Campo cod = Campo.texto("Código", p.getCodigo(), null);
         cod.campoTexto().setEditable(false);
         t.add(cod, "gapbottom 10");

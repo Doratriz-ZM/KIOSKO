@@ -36,7 +36,7 @@ public class Encabezado extends JPanel {
         super(new MigLayout("insets 0 24 0 12, gap 0, fill", "[]push[]16[]8[]", "[64!]"));
         setBackground(Paleta.AZUL_MARINO);
 
-        add(Graficos.logo(30, true, new Color(0xEEF0F2)));
+        add(Graficos.logo(30, "Kiosko POS", new Color(0xEEF0F2)));
 
         caja = new Bloque(new MigLayout("insets 6 10 6 10, gap 6"), new Color(0x1F3A52), 6).borde(new Color(0x2E5270));
         caja.add(new JLabel(Iconos.de("efectivo", 14, new Color(0xBFE3CC))));

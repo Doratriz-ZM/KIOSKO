@@ -88,7 +88,7 @@ public class FacturaElectronica extends ComprobanteFiscal {
 		sb.append("  <FechaEmision>").append(fechaEmision).append("</FechaEmision>\n");
 		sb.append("  <Cliente>").append(cliente.getNombre()).append("</Cliente>\n");
 		sb.append("  <Detalles>\n");
-		// una linea por cada producto
+
 		for (DetalleVenta d : detalles) {
 			sb.append("    <Item>")
 			  .append(d.getProducto().getNombre())
