@@ -1,0 +1,11 @@
+servidor=localhost\\SQLEXPRESS
+base=Kiosko
+seguridadIntegrada=false
+usuario=kiosko_app
+clave=casita23!
+# puerto=1433
+
+empresa.nombre=
+empresa.rnc=
+empresa.telefono=
+empresa.direccion=
